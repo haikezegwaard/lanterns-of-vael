@@ -3,7 +3,7 @@ import { G } from './state.js';
 import { CLASSES, SKILLS, QUESTS, NPCS, MAX_LVL, ATTRS, START_PTS, LVL_PTS, ORIGINS, TREES, TREE_NEED, xpFor, eXp, makeItem, itemStat, itemValue, reinforceCost, SLOTS, ARMOR, BAG, POTION_PRICE } from './data.js';
 import { t } from './i18n.js';
 import * as CO from './company.js';
-import * as SE from './season.js';
+import * as SE from './christmas.js';
 import { HEARTS, LIKES, LANTERNS } from './data.js';
 import { sfx } from './audio.js';
 import * as FX from './fx.js';
@@ -28,7 +28,7 @@ function migrate(c) {
   if (c.auto) autoSpend(c);
 }
 export function saveStore() {
-  try { if (G.me) { const c = G.me.c; if (!G.me.down) { const rm = G.me.inside; c.x = Math.round(rm ? rm.ox : G.me.x); c.z = Math.round(rm ? rm.oz : G.me.z); } c.hour = G.hour; } localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { }
+  try { if (G.me) { const c = G.me.c; if (!G.me.down) { const rm = G.me.inside; c.x = Math.round(rm ? rm.ox : G.me.x); c.z = Math.round(rm ? rm.oz : G.me.z); } c.hour = G.hour; c.day = G.day || 0; } localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { }
 }
 // o: { origin, attr: {str: n, ...} points placed at creation, auto: let the game place points on level-up }
 export function newChar(name, cls, color, diff, o = {}) {

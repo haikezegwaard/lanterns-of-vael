@@ -73,7 +73,7 @@ input:focus { border-color: var(--gold); }
 #tf .tn { font: 800 13px Nunito; text-shadow: 0 1px 3px #000; } #tf.boss { width: min(420px, 60vw); } #tf.boss .bar { height: 20px; } #tf.boss .tn { font: 700 16px Cinzel; color: #ffb0a0; }
 #mmwrap { top: calc(8px + var(--st)); right: calc(8px + var(--sr)); text-align: center; }
 #mm { pointer-events: auto; width: 124px; height: 124px; border-radius: 50%; border: 2px solid var(--gold2); box-shadow: 0 2px 10px #000a; cursor: pointer; display: block; }
-#mmname { font: 700 12px Cinzel; color: var(--gold); text-shadow: 0 1px 3px #000; margin-top: 2px; } #clock { font: 700 11px Nunito; text-shadow: 0 1px 2px #000; }
+#mmname { font: 700 12px Cinzel; color: var(--gold); text-shadow: 0 1px 3px #000; margin-top: 2px; } #clock { font: 700 11px Nunito; text-shadow: 0 1px 2px #000; } #season { font: 700 11px Nunito; text-shadow: 0 1px 2px #000; opacity: .9; }
 #menu { top: calc(8px + var(--st)); right: calc(144px + var(--sr)); display: flex; gap: 6px; }
 .mb { pointer-events: auto; position: relative; width: 40px; height: 40px; border-radius: 12px; background: var(--glass); border: 1px solid var(--line); font-size: 19px; }
 .mb:hover { border-color: var(--gold); } .mb em { position: absolute; top: -5px; right: -5px; min-width: 17px; height: 17px; border-radius: 9px; background: #e0a030; color: #201000; font: 800 11px/17px Nunito; padding: 0 3px; font-style: normal; } .mb em:empty { display: none; }

@@ -21,7 +21,8 @@ import { makeItem, CLASSES } from './data.js';
 import { initPortrait, drawPortrait } from './portrait.js';
 import * as CO from './company.js';
 import * as ST from './story.js';
-import * as SE from './season.js';
+import * as SE from './christmas.js';
+import * as SN from './seasons.js';
 
 let renderer, scene, camera, composer, last = 0, saveT = 0, moodT = 0, basePR = 1, resScale = 1, ftAvg = 16, resT = 0;
 const keys = {}, ptrs = new Map(), camPos = new THREE.Vector3(0, 30, 50), camLook = new THREE.Vector3(), want = new THREE.Vector3();
@@ -150,9 +151,9 @@ function loop(ts) {
   if (composer) composer.render(dt); else renderer.render(scene, camera);
   moodT -= dt; if (moodT <= 0) { // tell the sound engine where we are: it picks the tune and the background sounds
     moodT = .5; const rg = me ? G.region : null;
-    setScene({ place: !me ? 'title' : rg === 'village' ? 'village' : 'wild', night: G.world.night > .5, gloom: gloom > .4, indoors: !!rm, combat: !!me && G.now - me.lastCombat < 6 && !me.down, water: rg === 'lake', marsh: rg === 'marsh', hearth: !!me && !rm && Math.hypot(px, pz) < 14, festive: !!me && !rm && SE.lit() && Math.hypot(px, pz) < 40 }); }
+    setScene({ place: !me ? 'title' : rg === 'village' ? 'village' : 'wild', night: G.world.night > .5, gloom: gloom > .4, indoors: !!rm, combat: !!me && G.now - me.lastCombat < 6 && !me.down, water: rg === 'lake', marsh: rg === 'marsh', hearth: !!me && !rm && Math.hypot(px, pz) < 14, snow: G.world.look.snow > .5, season: SN.season(), festive: !!me && !rm && SE.lit() && Math.hypot(px, pz) < 40 }); }
   saveT += dt; if (saveT > 15 && me) { saveT = 0; R.saveStore(); }
 }
 addEventListener('pointerdown', initAudio, true); addEventListener('keydown', initAudio, true); // browsers only allow sound after the first tap or key
-G.debug = { GM, R, UI, net, height, mk: makeItem, CL: CLASSES, MD, CO, ST, AU, SE }; window.VAEL = G;
+G.debug = { GM, R, UI, net, height, mk: makeItem, CL: CLASSES, MD, CO, ST, AU, SE, SN }; window.VAEL = G;
 requestAnimationFrame(() => setTimeout(boot, 30)); // let the loading screen paint first

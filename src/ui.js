@@ -11,7 +11,8 @@ import * as GM from './game.js';
 import { ICONS } from './icons.js';
 import * as CO from './company.js';
 import * as ST from './story.js';
-import * as SE from './season.js';
+import * as SE from './christmas.js';
+import * as SN from './seasons.js';
 import { VIRTUES, LIKES } from './data.js';
 
 function h(tag, props, ...kids) {
@@ -55,7 +56,7 @@ export function initUI() {
     h('div', { id: 'flash' }), h('div', { id: 'nums' }),
     h('div', { id: 'hud', class: 'hidden' },
       h('div', { id: 'pf' }), h('div', { id: 'party' }), h('div', { id: 'tf', class: 'hidden' }),
-      h('div', { id: 'mmwrap' }, h('canvas', { id: 'mm', width: 150, height: 150, onclick: () => open('map') }), h('div', { id: 'mmname' }), h('div', { id: 'clock' })),
+      h('div', { id: 'mmwrap' }, h('canvas', { id: 'mm', width: 150, height: 150, onclick: () => open('map') }), h('div', { id: 'mmname' }), h('div', { id: 'clock' }), h('div', { id: 'season' })),
       h('div', { id: 'menu' }), h('div', { id: 'tracker' }), h('div', { id: 'xp' }, h('i')), h('div', { id: 'actions' }),
       h('button', { id: 'prompt', class: 'hidden', onclick: () => GM.interact() }), h('div', { id: 'event', class: 'hidden' }),
       h('div', { id: 'joining', class: 'hidden' }), h('div', { id: 'chatlog' }), h('div', { id: 'down', class: 'hidden' }), h('div', { id: 'joy', class: 'hidden' }, h('i'))),
@@ -175,7 +176,7 @@ function drawMini() {
   for (const o of G.others.values()) dot(o.x, o.z, '#5fe0ff', 4, true);
   const q = R.trackedQuest(), tg = q && R.questTarget(q); if (tg) { let [px, py] = P(tg.x, tg.z); const dx = px - S / 2, dy = py - S / 2, d = Math.hypot(dx, dy); if (d > S / 2 - 8) { px = S / 2 + dx / d * (S / 2 - 8); py = S / 2 + dy / d * (S / 2 - 8); } g.strokeStyle = '#ffd23a'; g.lineWidth = 2.5; g.beginPath(); g.arc(px, py, 5.5, 0, 7); g.stroke(); }
   g.save(); g.translate(S / 2, S / 2); g.rotate(-me.ry + Math.PI); g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, -7); g.lineTo(5, 6); g.lineTo(0, 3); g.lineTo(-5, 6); g.closePath(); g.fill(); g.stroke(); g.restore();
-  const hr = G.hour, night = hr < 5.5 || hr > 19.5; $('clock').textContent = (night ? '🌙 ' : '☀️ ') + String(Math.floor(hr)).padStart(2, '0') + ':' + String(Math.floor(hr % 1 * 6) * 10).padStart(2, '0');
+  const hr = G.hour, night = hr < 5.5 || hr > 19.5; { const i = SN.info(), f = { winter: 'saturate(.5) brightness(1.35)', christmas: 'saturate(.5) brightness(1.35)', autumn: 'sepia(.45) saturate(1.35)', spring: 'saturate(1.15) brightness(1.06)' }[i.key] || ''; if ($('mm').style.filter !== f) $('mm').style.filter = f; $('season').textContent = i.icon + ' ' + t('sn.' + i.key) + (i.day ? ' · ' + t('sn.day', i.day, SN.DAYS) : ''); } $('clock').textContent = (night ? '🌙 ' : '☀️ ') + String(Math.floor(hr)).padStart(2, '0') + ':' + String(Math.floor(hr % 1 * 6) * 10).padStart(2, '0');
   const gd = $('tracker').querySelector('.tq.on b'); if (gd && G.guide) gd.dataset.d = Math.round(G.guide.d) + ' m';
 }
 function toast(text, cls = '') { const T = $('toasts'), e = h('div', { class: 'toast ' + cls }, text); T.append(e); while (T.children.length > 5) T.firstChild.remove(); setTimeout(() => e.classList.add('out'), 3200); setTimeout(() => e.remove(), 3700); }

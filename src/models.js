@@ -89,12 +89,24 @@ function rigged(o, [key, r = {}]) {
   if (g && r.hammer) { P(g, GEO.cyl, mat('wood', 0x8a6a48, .8), 0, .16, 0, .035, .42, .035); P(g, GEO.box, mat('metal', 0x6a6a72, .5, .8), 0, .36, 0, .2, .1, .1); }
   // things worn on the head or carried: fixed to the bone in its rest pose
   const wear = (bone, y, build) => { const hb = u.bone(bone); if (!hb) return; root.updateMatrixWorld(true); const h = new THREE.Group(); hb.getWorldPosition(h.position); h.position.y += y * sc; h.scale.setScalar(sc); root.add(h); build(h); root.updateMatrixWorld(true); hb.attach(h); };
-  if (r.hat) wear('Head', .17, h => { const straw = mat('thatch', 0xf2dc9a, 1); const brim = new THREE.Mesh(new THREE.CylinderGeometry(.36, .4, .03, 20), straw), top = new THREE.Mesh(new THREE.SphereGeometry(.17, 16, 10, 0, 6.3, 0, 1.75), straw), band = new THREE.Mesh(new THREE.CylinderGeometry(.171, .171, .04, 16), mat('cloth', 0x8a3a2a, .9));
+  wear('Head', .17, h => { u.hatAnchor = h; });
+  if (r.hat) wear('Head', .17, h => { u.ownHat = h; const straw = mat('thatch', 0xf2dc9a, 1); const brim = new THREE.Mesh(new THREE.CylinderGeometry(.36, .4, .03, 20), straw), top = new THREE.Mesh(new THREE.SphereGeometry(.17, 16, 10, 0, 6.3, 0, 1.75), straw), band = new THREE.Mesh(new THREE.CylinderGeometry(.171, .171, .04, 16), mat('cloth', 0x8a3a2a, .9));
     brim.rotation.x = -.08; top.position.y = -.02; top.scale.y = .9; band.position.y = .035; h.add(brim, top, band); h.traverse(m => { if (m.isMesh) m.castShadow = true; }); });
   if (r.basket) wear('LeftHand', -.16, h => { const wick = mat('thatch', 0xb08a52, 1), b = new THREE.Mesh(new THREE.CylinderGeometry(.16, .12, .15, 14, 1, true), wick), bot = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, .02, 14), wick), hd = new THREE.Mesh(new THREE.TorusGeometry(.15, .012, 6, 14, Math.PI), wick);
     b.material.side = THREE.DoubleSide; bot.position.y = -.07; hd.position.y = .06; h.add(b, bot, hd); for (let i = 0; i < 5; i++) { const f = new THREE.Mesh(GEO.sph, mat('cloth', [0x6ad98a, 0xe07aa0, 0xe0c050, 0x7ab0e0, 0x5ab868][i], .9)); f.scale.setScalar(.075); f.position.set(Math.sin(i * 1.3) * .07, .05, Math.cos(i * 1.3) * .07); h.add(f); } });
   ground(root, 1.1);
   return root;
+}
+// a red Christmas hat, put on and taken off while the game runs
+const SANTA = {};
+export function santaHat(root, on) {
+  const u = root.userData; if (!u.hatAnchor || (!on && !u.santa)) return; if (u.santa) { if (u.santa.visible !== on) { u.santa.visible = on; if (u.ownHat) u.ownHat.visible = !on; } return; }
+  if (!SANTA.red) { SANTA.red = new THREE.MeshStandardMaterial({ color: 0xc8322c, roughness: .85 }); SANTA.fur = new THREE.MeshStandardMaterial({ color: 0xf6f6f2, roughness: 1 });
+    const cg = new THREE.ConeGeometry(.15, .4, 16, 6, true), p = cg.attributes.position; for (let i = 0; i < p.count; i++) { const t = (p.getY(i) + .2) / .4; p.setX(i, p.getX(i) - .2 * t * t); p.setY(i, p.getY(i) - .12 * t * t * t); } cg.computeVertexNormals();
+    SANTA.cone = cg; SANTA.band = new THREE.TorusGeometry(.15, .05, 8, 18); SANTA.pom = new THREE.SphereGeometry(.06, 10, 8); }
+  const g = u.santa = new THREE.Group(), cone = new THREE.Mesh(SANTA.cone, SANTA.red), band = new THREE.Mesh(SANTA.band, SANTA.fur), pom = new THREE.Mesh(SANTA.pom, SANTA.fur);
+  SANTA.red.side = THREE.DoubleSide; cone.position.y = .2; band.rotation.x = Math.PI / 2; band.position.y = .01; pom.position.set(-.2, .28, 0); g.add(cone, band, pom); g.position.y = -.05; g.rotation.x = -.12; g.traverse(m => { if (m.isMesh) m.castShadow = true; });
+  u.hatAnchor.add(g); if (u.ownHat) u.ownHat.visible = false;
 }
 export function makeHumanoid(o) {
   const rig = RIG[o.look]; if (rig && CH.hasChar(rig[0])) return rigged(o, rig);

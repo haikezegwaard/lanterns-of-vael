@@ -9,11 +9,25 @@ Every player hosts their own world under a 4-letter code (👥 menu). To play to
 on the start screen or in the 👥 menu. Browsers connect directly to each other (WebRTC via the free PeerJS broker),
 so it works best on the same Wi-Fi; the host should keep the game tab open and in front.
 
-### Chat, sound and Midwinter
+### Chat and sound
 
 - **Chat** (button with the speech balloons, or `T`; only shown when someone else is in your world): twelve quick phrases that every player reads in their own language, plus a free text line. The line appears at the left and as a balloon over the speaker.
-- **Sound** is made in the browser (no audio files): music that follows where you are (village, indoors, wild, night, Gloom, battle), wind, birds, crickets, the hearth fire, footsteps per surface and little voices for villagers. Sound and music can be switched off separately in the settings. On an iPhone the silent switch mutes it.
-- **Midwinter** (`src/season.js`) is a seasonal co-op story that exists in December and January: Fenna asks the Company to fetch a fir from the Whisperwood (whoever carries it is slow, and the wolves come), set it up in the square, and collect twelve decorations: one from each of seven villagers and five frost stars, two of them inside houses. Every decoration is a deed in the chronicle, so the tree grows for the whole family: wreaths on the doors at 3, strings of lights around the square at 6, and at 12 the tree can be lit, with a gift for every hero. Add `?season=winter` to the address to play it in another month, `?season=off` to hide it.
+- **Sound** (`src/audio.js`) is made in the browser, without audio files: a hall reverb, a string ensemble, plucked strings (harp, lute), flute, horn, choir and deep drums. The music follows where you are (title, village, indoors, wild, night, Gloom, Christmas) and a battle layer of drums and low strings comes in when you fight. Weapon, world and footstep sounds are layered from noise, a body thud and metal partials. Sound and music can be switched off separately in the settings. On an iPhone the silent switch mutes it.
+
+## Seasons and festivals
+
+Brindel has its own calendar (`src/seasons.js`). Every in-game day counts (a day lasts 14 minutes); after `DAYS` (3) days the next season comes: spring, summer, autumn, winter. The host's calendar counts for everyone in the world and is saved with the hero.
+
+A season is described in one place:
+
+- **`SEASONS.<name>.look`**: numbers that the whole world hangs on (`LOOK0` in `src/world.js`): snow cover, colour of grass and leaves, how bare the trees are, ice on the lake, colour of light, fog and sky, and what falls from the sky (petals, leaves, snow). A new look fades in while you play.
+- **`LAYOUT.<name>(K)`**: what stands in the world only in that season, built with the same batches and materials as the village, including its own colliders. Spring: flower beds, a maypole, beehives. Summer: sunflowers, a washing line, a hay cart, fruit crates. Autumn: pumpkins, hay bales, leaf heaps, a scarecrow. Winter: snow heaps, firewood, a snowman.
+- **`FOLK`** entries with `when: '<name>'`: villagers who are only around then.
+- Quests with `season: '...'` in `src/data.js` only exist then.
+
+A **festival** is the exception to the calendar: it follows the real date, lays itself over the in-game season and brings its own look, layout, folk and quests. **Christmas** (1 December to 6 January) turns the world to deep snow with a Christmas market on the square, fire baskets, garlands on the lamp posts, snowmen and red hats on the villagers. Its co-op story (`src/christmas.js`): Fenna asks the Company to fetch a fir from the Whisperwood (whoever carries it is slow, and the wolves come), set it up in the square and collect twelve decorations: one from each of seven villagers and five frost stars, two of them inside houses. Every decoration is a deed in the chronicle, so the tree grows for the whole family: wreaths on the doors at 3, strings of lights at 6, and at 12 the tree can be lit, with a gift and a red hat for every hero.
+
+To add a season or festival: add an entry to `SEASONS` or `FESTIVALS`, a function to `LAYOUT`, and the texts `sn.<name>` and `sn.<name>.sub` in `src/i18n.js`. To look at one: `?season=autumn` (any of the four, without festival), `?festival=christmas`, `?festival=off`.
 
 ## How devices find each other
 
