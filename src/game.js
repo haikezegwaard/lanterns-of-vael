@@ -13,6 +13,7 @@ import * as CO from './company.js';
 import * as ST from './story.js';
 import * as SE from './christmas.js';
 import * as SN from './seasons.js';
+import * as A1 from './act1.js';
 import { store, saveStore, calcStats, refreshStats, enterWorld, rankMult, skillCd, DIFF, rewardKill, credit, canUse, addMat, addItem, gainXp, isReady, objText, npcMarker, trackedQuest, questTarget } from './rpg.js';
 
 const r2 = v => Math.round(v * 100) / 100;
@@ -23,7 +24,7 @@ const playerById = id => id === G.me.id ? G.me : G.others.get(id);
 export const isLit = id => id === 'hearth' || !!(G.me && G.me.c.flags['lit_' + id]) || !!G.hostFlags[id] || CO.lit(id);
 export function refreshLanterns(instant) { for (const id in LANTERNS) G.world.setLit(id, isLit(id), instant); }
 export function regionAt(x, z) { for (const r of REGIONS) if (dist(x, z, r.c[0], r.c[1]) < r.r) return r.id; return 'meadow'; }
-export function gloomAt(x, z) { let g = 0; for (const r of REGIONS) { if (!r.lantern || isLit(r.lantern)) continue; g = Math.max(g, 1 - smooth(r.r * .7, r.r * 1.05, dist(x, z, r.c[0], r.c[1]))); } return g; }
+export function gloomAt(x, z) { let g = 0; for (const r of REGIONS) { if (!r.lantern || isLit(r.lantern)) continue; g = Math.max(g, 1 - smooth(r.r * .7, r.r * 1.05, dist(x, z, r.c[0], r.c[1]))); } return Math.max(g, A1.dimGloom(x, z)); }
 
 // ================= world objects =================
 export function setupObjects() {
@@ -51,7 +52,13 @@ export function setupObjects() {
     const sp = P.spring = new THREE.Group(), L = LANTERNS.wood; for (let i = 0; i < 7; i++) { const s = glowSprite(0x8dffa0, 1.6, .7); s.position.set(Math.sin(i * .9) * 4.2, .7 + (i % 3) * .5, Math.cos(i * .9) * 4.2); sp.add(s); } sp.position.set(L.x, height(L.x, L.z), L.z); sc.add(sp);
     P.pebble = makePet(); P.pebble.position.set(W.rooms[3].x + 1.6, 3.4, W.rooms[3].z + .4); sc.add(P.pebble); tree.visible = sp.visible = P.pebble.visible = false; }
   // Midwinter: the fir in the wood, the tree in the square, frost stars to find
-  SE.build(sc, W); SN.build(W);
+  SE.build(sc, W); SN.build(W); A1.build(W);
+  { const me = () => G.me, [cx, cz] = A1.CAIRN, [fx, fz] = A1.FORGE;
+    G.inter.push({ kind: 'cairn', x: cx, z: cz, r: 3.4, ok: () => canUse('cairn') === 'ok', label: () => '🪨 ' + t('int.cairn'), on: () => { credit('use', 'cairn'); sfx('lore'); FX.column(cx, height(cx, cz), cz, 0xbfd8ff, 40); } });
+    G.inter.push({ kind: 'oldforge', x: fx, z: fz, r: 3.2, ok: () => canUse('oldforge') === 'ok', label: () => '🔨 ' + t('int.oldforge'), on: () => { credit('use', 'oldforge'); sfx('forge'); FX.burst(fx, height(fx, fz) + 1.2, fz, 0xffb040, 30, 6); } });
+    for (const p of A1.sparkSpots()) G.inter.push({ kind: 'spark', x: p.x, z: p.z, r: 2.6, ok: () => !!me().c.quests.f1 && !(me().c.sp || []).includes(p.i) && A1.carried(me().c) + me().c.quests.f1.p[0] < 3, label: () => '✨ ' + t('int.spark'),
+      on: () => { const c = me().c; (c.sp || (c.sp = [])).push(p.i); sfx('free'); FX.burst(p.x, height(p.x, p.z) + 1.2, p.z, 0xffe9a0, 16, 4); G.ui.toast('✨ ' + t('sp.follow'), 'gold'); A1.refresh(); saveStore(); if (net.isHost) lonely(me().id, p.x, p.z); else net.send({ t: 'lon', x: p.x, z: p.z }); } });
+    G.inter.push({ kind: 'sparkhome', x: 0, z: 0, r: 5.5, ok: () => !!me().c.quests.f1 && A1.carried(me().c) > 0, label: () => '✨ ' + t('int.sparkhome'), on: () => { const n = A1.carried(me().c); credit('use', 'sparkhome', n); sfx('heal'); FX.column(0, height(0, 0), 0, 0xffe9a0, 50); G.ui.toast('✨ ' + t('sp.home'), 'gold'); saveStore(); } }); }
   if (SE.WINTER) {
     const [fx, fz] = SE.FIR, [tx, tz] = SE.TREE, me = () => G.me;
     G.inter.push({ kind: 'fir', x: fx, z: fz, r: 4, ok: () => (canUse('fir') === 'ok' || canUse('stand') === 'ok') && !SE.tree() && !me().carry, label: () => '🌲 ' + t('int.fir'), on: () => { if (canUse('fir') === 'ok') credit('use', 'fir'); me().carry = true; sfx('roots'); G.ui.toast('🌲 ' + t('ws.carry'), 'gold'); SE.refresh(); if (net.isHost) ambush(me().id); else net.send({ t: 'amb' }); } });
@@ -65,7 +72,7 @@ export function setupObjects() {
   }
   G.folk = [...FOLK, ...SN.FOLK].map(f => { const [x, z] = f.path[0], y = height(x, z), o = { x, z, y, path: f.path, pi: 0, wait: 2 + Math.random() * 5, sp: 1.3, rate: f.rate || 1, seat: f.seat, when: f.when };
     o.model = MD.makeHumanoid({ look: f.look }); o.model.position.set(x, y, z); o.model.rotation.y = f.path[0][4] !== undefined ? Math.atan2(f.path[0][4] - x, f.path[0][5] - z) : 0; sc.add(o.model); return o; });
-  for (const id in LANTERNS) { const L = LANTERNS[id]; G.inter.push({ kind: 'lantern', id, x: L.x, z: L.z, r: 3.4 * L.s, label: () => t(isLit(id) ? 'int.travel' : 'int.lantern'), on: () => useLantern(id) }); }
+  for (const id in LANTERNS) { const L = LANTERNS[id]; G.inter.push({ kind: 'lantern', id, x: L.x, z: L.z, r: 3.4 * L.s, label: () => G.dim && G.dim.id === id ? '🕯 ' + t('int.tend', Math.round(G.dim.p * 100)) : t(isLit(id) ? 'int.travel' : 'int.lantern'), on: () => G.dim && G.dim.id === id ? G.ui.toast(t('dim.how'), 'gold') : useLantern(id) }); }
   LORE.forEach(([x, z], i) => { const m = MD.makeNode('lore'); m.position.set(x, height(x, z) - .1, z); m.rotation.y = i * 1.3; sc.add(m); W.addCol(x, z, .7); G.inter.push({ kind: 'lore', i, x, z, r: 3.2, label: () => t('int.lore'), on: () => readLore(i) }); });
   CHESTS.forEach(([x, z], i) => { const m = MD.makeNode('chest'); m.position.set(x, height(x, z), z); m.rotation.y = i * 2.1; sc.add(m); G.chestModels[i] = m; G.inter.push({ kind: 'chest', i, x, z, r: 2.8, ok: () => !G.me.c.chests.includes(i), label: () => t('int.chest'), on: () => openChest(i) }); });
   const cat = G.cat = MD.makeQuad('cat'); cat.position.set(-70, height(-70, -30), -30); sc.add(cat);
@@ -425,13 +432,24 @@ function bubble(o) {
   const k = clamp(Math.hypot(G.camera.position.x - o.x, G.camera.position.z - o.z), 3.5, 30), h = k * .05; b.scale.set(b.userData.asp * h, h, 1); b.position.set(o.x, o.y + (o === G.me ? 2.3 : 2.25 + k * .05) + h * .5, o.z);
 }
 
+// ---- the Gloom pushes back: a lit Lantern flickers until someone stands by it (host decides, see act1.js) ----
+function lonely(pid, x, z) { const l = [], lvl = clamp(G.me.c.lvl, 1, 5); for (let i = 0; i < 2; i++) l.push(spawnTemp('gloomling', lvl, x + rand(-9, 9), z + rand(-9, 9), pid)); net.send({ t: 'sp', l: l.map(encE) }); }
+function setDim(d) { const was = G.dim; G.dim = d; if (d && (!was || was.id !== d.id)) { G.ui.banner('🕯 ' + t('dim.start', t('lan.' + d.id)), t('dim.sub', t('reg.' + A1.dimRegion(d.id)))); sfx('horn'); } }
+function tickDim() {
+  const lit = ['wood', 'marsh', 'crest'].filter(isLit), d = G.dim;
+  if (!d) { if (G.hour > 18.5 && G.hour < 19.5 && G.dimDay !== G.day && lit.length) { G.dimDay = G.day; if (Math.random() < .6) setDim({ id: pick(lit), p: 0, next: 0 }); } return; }
+  const L = LANTERNS[d.id], near = allPlayers().filter(p => !p.down && dist(p.x, p.z, L.x, L.z) < 8);
+  if (near.length) { d.p = Math.min(1, d.p + .25 / 24); if (G.now > d.next) { d.next = G.now + 7; let alive = 0; for (const e of G.enemies.values()) if (e.temp && !e.dead) alive++; const l = [], n = alive > 6 ? 0 : Math.min(5, 1 + allPlayers().length); for (let i = 0; i < n; i++) { const a = rand(0, 6.28); l.push(spawnTemp(A1.DIM_FOE[d.id], A1.DIM_LVL[d.id], L.x + Math.sin(a) * 13, L.z + Math.cos(a) * 13, pick(near).id)); } net.send({ t: 'sp', l: l.map(encE) }); } }
+  if (d.p >= 1) { G.dim = null; emitFx({ k: 'tend', id: d.id }); }
+}
 // ---- Midwinter helpers ----
 function ambush(pid) { const l = [], [x, z] = SE.FIR, lvl = Math.max(1, Math.min(4, G.me.c.lvl)); const n = Math.min(5, 2 + G.others.size); for (let i = 0; i < n; i++) { const a = i * 6.283 / n + .6; l.push(spawnTemp('wolf', lvl, x + Math.sin(a) * 11, z + Math.cos(a) * 11, pid)); } net.send({ t: 'sp', l: l.map(encE) }); G.ui.toast('🐺 ' + t('ws.wolves'), 'bad'); }
 function festive() { const [x, z] = SE.TREE, y = height(x, z); sfx('lantern'); G.ui.banner(t('ws.lit'), t('ws.lit2')); for (let i = 0; i < 8; i++) after(i * .35, () => { FX.column(x + rand(-6, 6), y, z + rand(-6, 6), [0xff5a4a, 0xffd23a, 0x5ad0ff, 0x7dff8a][i % 4], 30); FX.burst(x + rand(-5, 5), y + rand(6, 10), z + rand(-5, 5), 0xffe9a0, 26, 7, .9, .7); }); }
 // a hero who carries the fir shows it on their back
 // the season on the calendar has changed (or a game just began): dress the world and the people for it
 function dress() { const x = SN.FESTIVAL === 'christmas'; for (const id in G.npcs) if (G.npcs[id].model) MD.santaHat(G.npcs[id].model, x); for (const o of G.folk) MD.santaHat(o.model, x); }
-function tow(o, model) { MD.santaHat(model, SE.WINTER && !!(o === G.me ? o.c.flags[SE.giftKey] : o.xh)); if (o.carry && !o.carryM) { o.carryM = SE.carryMesh(); model.add(o.carryM); } else if (!o.carry && o.carryM) { model.remove(o.carryM); o.carryM = null; } }
+function tow(o, model) { { const n = o.sparks || 0; if ((o.sparkM ? o.sparkM.children.length : 0) !== n) { if (o.sparkM) G.scene.remove(o.sparkM); o.sparkM = null; if (n) { o.sparkM = new THREE.Group(); for (let i = 0; i < n; i++) o.sparkM.add(glowSprite(0xffe9a0, 1.2, .9)); G.scene.add(o.sparkM); } }
+    if (o.sparkM) { o.sparkM.position.set(o.x, o.y + 1.5, o.z); o.sparkM.children.forEach((s, i) => s.position.set(Math.sin(G.now * 2 + i * 2.1) * .85, Math.sin(G.now * 3 + i) * .25, Math.cos(G.now * 2 + i * 2.1) * .85)); } } MD.santaHat(model, SE.WINTER && !!(o === G.me ? o.c.flags[SE.giftKey] : o.xh)); if (o.carry && !o.carryM) { o.carryM = SE.carryMesh(); model.add(o.carryM); } else if (!o.carry && o.carryM) { model.remove(o.carryM); o.carryM = null; } }
 // ---- the world as the Company made it ----
 function makePet() { const m = MD.makeEnemyModel(ENEMIES.golem); m.scale.setScalar((m.userData.baseScale || 1) * .17); m.userData.baseScale = m.scale.x; return m; }
 export function applyWorld() {
@@ -501,7 +519,7 @@ function stepFolk(o, dt, named) {
   if (named) { o.it.x = o.x; o.it.z = o.z; if (o.label) { o.label.position.x = o.x; o.label.position.z = o.z; } if (o.marker) { o.marker.position.x = o.x; o.marker.position.z = o.z; } }
 }
 function updateViews(dt) {
-  SE.tick(G.now); SN.tick(G.now); tow(G.me, G.me.model); for (const o of G.others.values()) tow(o, o.model);
+  SE.tick(G.now); SN.tick(G.now); A1.tick(G.now); G.me.sparks = A1.carried(G.me.c); tow(G.me, G.me.model); for (const o of G.others.values()) tow(o, o.model);
   if (G.me.pet) { const p = G.me.pet, me = G.me, tx = me.x - Math.sin(me.ry) * 1.3 + Math.cos(me.ry) * .8, tz = me.z - Math.cos(me.ry) * 1.3 - Math.sin(me.ry) * .8, d = dist(p.position.x, p.position.z, tx, tz), mv = d > .5;
     if (d > 14) p.position.set(tx, 0, tz); else if (mv) { const k = Math.min(1, dt * (2 + d * 1.5)); p.position.x += (tx - p.position.x) * k; p.position.z += (tz - p.position.z) * k; p.rotation.y = angLerp(p.rotation.y, Math.atan2(tx - p.position.x, tz - p.position.z), Math.min(1, dt * 8)); }
     p.position.y = height(p.position.x, p.position.z); p.userData.anim(dt, { moving: mv, dead: false }); }
@@ -542,6 +560,7 @@ function slowTick(dt) {
   if (best !== G.near) { G.near = best; G.ui.prompt(best ? best.label() : null); }
   // party auras: one per class present within 30 m (own aura can be stronger through talents)
   { const a = { [me.c.cls]: 1 + me.st.aura }; for (const o of G.others.values()) if (!o.down && dist(me.x, me.z, o.x, o.z) < 30 && !a[o.cls]) a[o.cls] = 1; const sig = Object.keys(a).sort().join(); me.aura = a; if (sig !== me.auraSig) { me.auraSig = sig; G.ui.refresh(); } }
+  A1.refresh(); if (net.isHost) tickDim(); if (G.dim) G.world.lanterns[G.dim.id].k = .25 + Math.random() * .45;
   if (SN.apply()) { dress(); const i = SN.info(); G.ui.banner(i.icon + ' ' + t('sn.' + i.key), t('sn.' + i.key + '.sub')); sfx('lantern'); }
   if (SE.WINTER) { const c = me.c; if (c.quests.w1 && SE.tree()) { credit('use', 'fir'); credit('use', 'stand'); } if (c.quests.w2 && SE.lit()) credit('use', 'star'); SE.refresh(); }
   if (ST.rumourNear()) G.ui.toast('👂 ' + t('rum.near'), 'gold');
@@ -596,6 +615,7 @@ function playFx(m, mine) {
     case 'boom': FX.ring(m.x, m.z, m.r, m.c, .4); FX.burst(m.x, y + 1, m.z, m.c, 30, 7, .7, .6); break;
     case 'zone': FX.zone(m.x, m.z, m.r, m.d, m.c); break;
     case 'col': FX.column(m.x, y, m.z, m.c, 30); break;
+    case 'tend': { const L = LANTERNS[m.id]; G.dim = null; FX.column(L.x, height(L.x, L.z), L.z, 0xffe2a0, 60); if (dist(me.x, me.z, L.x, L.z) < 60) { sfx('lantern'); G.ui.banner(t('dim.done'), t('dim.done2')); gainXp(40 + 30 * me.c.lvl); me.c.gold += 20; me.c.tended = (me.c.tended || 0) + 1; G.hooks.changed(); saveStore(); } else G.ui.toast('🕯 ' + t('dim.done')); break; }
     case 'rain': for (let i = 0; i < 16; i++) { const a = rand(0, 6.28), r = Math.sqrt(Math.random()) * m.r; FX.spark(m.x + Math.sin(a) * r, y + 9, m.z + Math.cos(a) * r, 0, -26, 0, m.c, .45, .34); } break;
     case 'meteor': FX.zone(m.x, m.z, m.r, 1.1, 0xff7a2a); for (let i = 0; i < 26; i++) after(i * .03, () => FX.spark(m.x + 9 - i * .3 + rand(-.5, .5), y + 24 - i * .8, m.z + rand(-.5, .5), -8, -21, 0, i % 2 ? 0xff7a2a : 0xffd060, 1.4, .9)); after(1.1, () => { FX.ring(m.x, m.z, m.r, 0xff7a2a, .5); FX.burst(m.x, y + 1, m.z, 0xff7a2a, 50, 9, .9, .8); if (!mine) sfx('boom'); }); break;
     case 'heal': FX.ring(m.x, m.z, m.r, 0x7dff8a, .6); if (!m.q) sfx('heal'); if (dist(me.x, me.z, m.x, m.z) < m.r) { if (m.rv && me.down && !mine) revive(.4); healMe(m.a); for (let i = 0; i < 8; i++) FX.spark(me.x + rand(-.6, .6), me.y + rand(0, 1), me.z + rand(-.6, .6), 0, 2.5, 0, 0x7dff8a, .45, .8); } break;
@@ -634,29 +654,29 @@ function tickEvent() {
 function evDone() { if (dist(G.me.x, G.me.z, DEFEND.x, DEFEND.z) < 90) credit('event', 'defend'); G.ui.banner(t('ev.done')); sfx('complete'); after(4, () => { if (G.ev && G.ev.s === 'done') { G.ev = null; G.ui.event(null); } }); }
 
 // ================= multiplayer protocol =================
-const myInfo = () => { const c = G.me.c; return { id: c.id, name: c.name, cls: c.cls, color: c.color, lvl: c.lvl, g: gearSig(c), carry: G.me.carry ? 1 : 0, xh: c.flags[SE.giftKey] ? 1 : 0 }; };
+const myInfo = () => { const c = G.me.c; return { id: c.id, name: c.name, cls: c.cls, color: c.color, lvl: c.lvl, g: gearSig(c), carry: G.me.carry ? 1 : 0, xh: c.flags[SE.giftKey] ? 1 : 0, sk: A1.carried(c) }; };
 export const gearSig = c => SLOTS.map(k => c.equip[k] ? c.equip[k].rar + 1 : 0).join('');
 function addOther(p) {
-  let o = G.others.get(p.id); if (o) { o.carry = !!p.carry; o.xh = !!p.xh; if (p.g && o.g !== p.g) { o.g = p.g; G.ui.refresh(); } if (o.lvl !== p.lvl) { o.lvl = p.lvl; G.scene.remove(o.label); o.label = MD.makePlate(p.name, p.lvl, p.color); G.scene.add(o.label); } return; }
-  o = { ...p, x: 0, z: 0, y: 0, ry: 0, nx: 0, nz: 7, nry: 0, hp: 1, mhp: 1, down: false, moving: false, seq: 0, fresh: true };
+  let o = G.others.get(p.id); if (o) { o.carry = !!p.carry; o.xh = !!p.xh; o.sparks = p.sk || 0; if (p.g && o.g !== p.g) { o.g = p.g; G.ui.refresh(); } if (o.lvl !== p.lvl) { o.lvl = p.lvl; G.scene.remove(o.label); o.label = MD.makePlate(p.name, p.lvl, p.color); G.scene.add(o.label); } return; }
+  o = { ...p, sparks: p.sk || 0, x: 0, z: 0, y: 0, ry: 0, nx: 0, nz: 7, nry: 0, hp: 1, mhp: 1, down: false, moving: false, seq: 0, fresh: true };
   o.model = MD.makeHumanoid({ look: p.cls, color: p.color }); o.label = MD.makePlate(p.name, p.lvl, p.color); G.scene.add(o.model, o.label); G.others.set(p.id, o);
 }
-function removeOther(id) { const o = G.others.get(id); if (!o) return; if (o.bub) G.scene.remove(o.bub); if (G.trade && G.trade.id === id) { G.trade = null; G.ui.trade(); } G.scene.remove(o.model, o.label); G.others.delete(id); }
+function removeOther(id) { const o = G.others.get(id); if (!o) return; if (o.sparkM) G.scene.remove(o.sparkM); if (o.bub) G.scene.remove(o.bub); if (G.trade && G.trade.id === id) { G.trade = null; G.ui.trade(); } G.scene.remove(o.model, o.label); G.others.delete(id); }
 function clearOthers() { for (const id of [...G.others.keys()]) removeOther(id); }
-const roster = () => [myInfo(), ...[...G.others.values()].map(o => ({ id: o.id, name: o.name, cls: o.cls, color: o.color, lvl: o.lvl, g: o.g, carry: o.carry ? 1 : 0, xh: o.xh ? 1 : 0 }))];
+const roster = () => [myInfo(), ...[...G.others.values()].map(o => ({ id: o.id, name: o.name, cls: o.cls, color: o.color, lvl: o.lvl, g: o.g, carry: o.carry ? 1 : 0, xh: o.xh ? 1 : 0, sk: o.sparks || 0 }))];
 function setP(o, d) { o.nx = d[1]; o.nz = d[2]; o.nry = d[3]; o.moving = !!d[4]; o.hp = d[5]; o.mhp = d[6]; o.down = !!d[7]; if (d[8] !== o.seq) { if (o.seq !== undefined && !o.fresh) o.model.userData.attack(d[9], .35); o.seq = d[8]; } }
 const meState = () => { const me = G.me; return [me.id, r2(me.x), r2(me.z), r2(me.ry), me.moving ? 1 : 0, Math.round(me.hp), me.st.hp, me.down ? 1 : 0, me.seq, me.kind]; };
 let netT = 0, lastLvl = 0, codeTries = 0;
 function netTick(dt) {
   netT += dt; if (netT < .1) return; netT = 0; const me = G.me;
-  { const sg = me.c.lvl + gearSig(me.c) + (me.carry ? 'c' : '') + (me.c.flags[SE.giftKey] ? 'h' : ''); if (sg !== lastLvl) { lastLvl = sg; if (net.isHost) net.send({ t: 'roster', l: roster() }); else net.send({ t: 'info', p: myInfo() }); } }
+  { const sg = me.c.lvl + gearSig(me.c) + (me.carry ? 'c' : '') + (me.c.flags[SE.giftKey] ? 'h' : '') + A1.carried(me.c); if (sg !== lastLvl) { lastLvl = sg; if (net.isHost) net.send({ t: 'roster', l: roster() }); else net.send({ t: 'info', p: myInfo() }); } }
   if (0) { if (net.isHost) net.send({ t: 'roster', l: roster() }); else net.send({ t: 'info', p: myInfo() }); }
   if (net.isHost) {
     if (!net.conns.size) return;
     const p = [meState()]; for (const o of G.others.values()) p.push([o.id, r2(o.nx), r2(o.nz), r2(o.nry), o.moving ? 1 : 0, o.hp, o.mhp, o.down ? 1 : 0, o.seq, o.kind]);
     const es = [], ps = allPlayers();
     for (const e of G.enemies.values()) { if (e.dead) continue; if (e.target || e.moving || e.hp < e.mhp || ps.some(q => dist(q.x, q.z, e.x, e.z) < 70)) es.push([e.id, r2(e.x), r2(e.z), r2(e.ry), Math.round(e.hp), e.mhp, e.ac, e.fz, e.moving ? 1 : 0, G.now < e.mkT ? e.mk : 0]); }
-    net.send({ t: 's', h: r2(G.hour), d: G.day, p, e: es });
+    net.send({ t: 's', h: r2(G.hour), d: G.day, dm: G.dim ? [G.dim.id, r2(G.dim.p)] : 0, p, e: es });
   } else net.send({ t: 'p', d: meState() });
 }
 function applySpawn(l) {
@@ -679,12 +699,13 @@ export function initNet() {
       case 'hit': { const e = G.enemies.get(m.id); if (e) applyDamage(e, m.d, conn.pid, m.e); break; }
       case 'evs': startDefend(); break;
       case 'amb': ambush(conn.pid); break;
+      case 'lon': lonely(conn.pid, +m.x || 0, +m.z || 0); break;
       // ---- client side ----
       case 'w': G.hour = m.h; if (m.d !== undefined) G.day = m.d; G.hostFlags = m.f || {}; refreshLanterns(true); G.ev = m.ev ? { w: m.ev.w, n: m.ev.n, s: m.ev.s, alive: m.ev.a } : null; G.ui.event(G.ev); break;
       case 'sp': if (!net.isHost) applySpawn(m.l); break;
       case 'roster': { const ids = new Set(); for (const p of m.l) { if (p.id === me.id) continue; ids.add(p.id); addOther(p); } for (const id of [...G.others.keys()]) if (!ids.has(id)) removeOther(id); G.ui.refresh(); break; }
       case 's':
-        G.hour = m.h; if (m.d !== undefined) G.day = m.d;
+        G.hour = m.h; if (m.d !== undefined) G.day = m.d; if (m.dm !== undefined) setDim(m.dm ? { id: m.dm[0], p: m.dm[1] } : null);
         for (const d of m.p) { if (d[0] === me.id) continue; const o = G.others.get(d[0]); if (o) { o.kind = d[9]; setP(o, d); } }
         for (const a of m.e) { const e = G.enemies.get(a[0]); if (!e || e.dead) continue; e.nx = a[1]; e.nz = a[2]; e.nry = a[3]; e.hp = a[4]; e.mhp = a[5]; if (a[6] !== e.ac) { e.ac = a[6]; e.model.userData.attack(); } e.fz = a[7]; e.moving = !!a[8]; e.mk = a[9] || 0; }
         break;

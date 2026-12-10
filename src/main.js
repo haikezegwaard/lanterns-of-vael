@@ -23,6 +23,7 @@ import * as CO from './company.js';
 import * as ST from './story.js';
 import * as SE from './christmas.js';
 import * as SN from './seasons.js';
+import * as A1 from './act1.js';
 
 let renderer, scene, camera, composer, last = 0, saveT = 0, moodT = 0, basePR = 1, resScale = 1, ftAvg = 16, resT = 0;
 const keys = {}, ptrs = new Map(), camPos = new THREE.Vector3(0, 30, 50), camLook = new THREE.Vector3(), want = new THREE.Vector3();
@@ -155,5 +156,5 @@ function loop(ts) {
   saveT += dt; if (saveT > 15 && me) { saveT = 0; R.saveStore(); }
 }
 addEventListener('pointerdown', initAudio, true); addEventListener('keydown', initAudio, true); // browsers only allow sound after the first tap or key
-G.debug = { GM, R, UI, net, height, mk: makeItem, CL: CLASSES, MD, CO, ST, AU, SE, SN }; window.VAEL = G;
+G.debug = { GM, R, UI, net, height, mk: makeItem, CL: CLASSES, MD, CO, ST, AU, SE, SN, A1 }; window.VAEL = G;
 requestAnimationFrame(() => setTimeout(boot, 30)); // let the loading screen paint first

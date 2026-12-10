@@ -42,7 +42,7 @@ const BOWL = lathe([[0, 0], [.2, 0], [.42, .12], [.5, .34], [.46, .36], [.38, .1
 const Wd = 0x4a3b2c, Wl = 0x6b5a48, Wp = 0x7c6a54, GREEN = 0x2f6a3a, RED = 0xc8322c, SNOW = 0xd4dae6, vy = 3.4;
 const FL = [0xe0526a, 0xf0c040, 0xf2f0e6, 0x9a6ad8, 0xf08a3a, 0x5a9ae0, 0xe87aa8];
 const fires = []; // glow sprites that flicker
-function kit(W, g) {
+export function kit(W, g) {
   const B = { ST: new Batch(.3), WD: new Batch(.45), PL: new Batch(.28), RF: new Batch(.4), IR: new Batch(.8), CL: new Batch(.28) }, GL = [], c = new THREE.Color();
   if (!W.mat.cloth) W.mat.cloth = new THREE.MeshStandardMaterial({ map: W.mat.plaster.map, vertexColors: true, roughness: .9 }); // cloth and paint: snow does not settle on it
   const K = { ...B, W, g,
@@ -64,7 +64,7 @@ const stall = (K, x, z, ry, c1, c2, goods, trim) => { const { WD, CL: PL, put, W
   if (trim) { for (let i = 0; i < 9; i++) { const u = i / 8, gx = -1.36 + u * 2.72, gy = 2.3 - Math.sin(Math.PI * u) * .2; put(PL, GEO.blob, GREEN, P, M(gx, gy, .9, .3, .24, .26, i)); if (i % 2) put(PL, GEO.sph, i % 4 === 1 ? RED : 0xf0c040, P, M(gx, gy - .12, .98, .11)); }
     K.glow(0xffd9a0, P, M(0, 2.2, .3, .16, .26, .16)); const v = new THREE.Vector3(0, 2.2, .3).applyMatrix4(P); K.lamp(v.x, v.y, v.z, 4); }
   W.addBox(x, z, 1.5, .8, ry, height(x, z) + 2.7); };
-const brazier = (K, x, z) => { const { IR, WD, put, W } = K, y = height(x, z);
+export const brazier = (K, x, z) => { const { IR, WD, put, W } = K, y = height(x, z);
   for (let i = 0; i < 3; i++) { const a = i * 2.094; put(IR, GEO.cyl, 0x2c2c32, null, M(x + Math.sin(a) * .26, y + .42, z + Math.cos(a) * .26, .05, .9, .05, a, .32)); }
   put(IR, BOWL, 0x33333a, null, M(x, y + .78, z, 1.05, 1, 1.05)); put(IR, HOOP, 0x55555c, null, M(x, y + 1.13, z, 1.04, 1.04, 1, 0, Math.PI / 2));
   for (let i = 0; i < 4; i++) put(WD, GEO.cyl, 0x3a2a20, null, M(x + Math.sin(i * 1.7) * .12, y + 1.08, z + Math.cos(i * 1.7) * .12, .1, .5, .1, i * 1.7, 1.2));

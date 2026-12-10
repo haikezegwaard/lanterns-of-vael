@@ -29,6 +29,10 @@ A **festival** is the exception to the calendar: it follows the real date, lays 
 
 To add a season or festival: add an entry to `SEASONS` or `FESTIVALS`, a function to `LAYOUT`, and the texts `sn.<name>` and `sn.<name>.sub` in `src/i18n.js`. To look at one: `?season=autumn` (any of the four, without festival), `?festival=christmas`, `?festival=off`.
 
+## The story so far, and where it goes
+
+`STORY.md` holds the plan for three acts and what the owner decided about it. Built from it on the first island: Fenna as a guide who can always say what to do and where (`ST.guide()` in `src/story.js`), Lanterns that start to flicker at dusk and need someone to stand by them, lost sparks to lead home, and the first chapter of each villager's own thread, which opens when they trust you and leaves something behind in the world (`src/act1.js`, quests `f1` and `t1` to `t7` in `src/data.js`).
+
 ## How devices find each other
 
 `src/net.js` first tries a direct connection (PeerJS, WebRTC). When two devices cannot reach each other directly (mobile data, strict routers) it falls back to a relay: both sides pass their messages through a public MQTT broker over WebSocket (`BROKERS`, tried in order; a host listens on all of them). `?net=relay` skips the direct attempt, for testing. The brokers are free public services without any guarantee; replace the list with your own broker if you ever run one.

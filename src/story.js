@@ -1,7 +1,7 @@
 // The story layer: the decisions inside the main quests, what villagers tell a hero they trust, gifts, rumours,
 // clues about who opened the door of the Great Lantern, and the Company's verdict. No rendering in here.
 import { G } from './state.js';
-import { QUESTS, CHOICES, VIRTUES, LIKES, CHESTS, LORE, makeItem } from './data.js';
+import { QUESTS, CHOICES, VIRTUES, LIKES, CHESTS, LORE, NPCS, LANTERNS, makeItem } from './data.js';
 import { t } from './i18n.js';
 import { sfx } from './audio.js';
 import * as CO from './company.js';
@@ -83,10 +83,25 @@ export function rumour(npc) {
 export function rumourNear() { const c = me(), p = G.me; for (const r of c.rum) { if (r.near || !rumourOpen(r)) continue; const [x, z] = (r.k === 'chest' ? CHESTS : LORE)[r.i]; if (Math.hypot(p.x - x, p.z - z) < 26) { r.near = 1; return true; } } return false; }
 
 // ---- the open door: the Company names who did it, and what becomes of them ----
+// Fenna, the guide: what are we doing, why, and where is it. Any hero can ask her, anywhere (the quest panel) or face to face.
+export function guide() {
+  const c = me(), P = G.me, px = P.inside ? P.inside.ox : P.x, pz = P.inside ? P.inside.oz : P.z, out = [];
+  const where = (x, z) => { const d = Math.hypot(x - px, z - pz); return d < 14 ? t('gd.near') : t('gd.where', t(DIR(x - px, z - pz)), t('reg.' + regionAt(x, z)), Math.round(d / 10) * 10); };
+  if (G.dim) { const L = LANTERNS[G.dim.id]; out.push(t('gd.dim', t('lan.' + G.dim.id)) + ' ' + where(L.x, L.z)); }
+  const id = R.trackedQuest();
+  if (id) { const q = QUESTS[id], nm_ = t('q.' + id + '.name');
+    if (R.isReady(id)) { const n = NPCS[q.giver]; out.push(t('gd.ready', nm_, nm(q.giver)) + ' ' + where(n.x > 300 ? 17 : n.x, n.x > 300 ? -14 : n.z)); }
+    else { const i = q.obj.findIndex((o, k) => !R.objDone(id, k)), key = 'gd.' + id + '.' + i, tg = q.obj[i].at; out.push((t(key) !== key ? t(key) : t('gd.do', nm_, R.objText(id, i))) + (tg ? ' ' + where(tg[0], tg[1]) : '')); } }
+  else { let best = null; for (const n in NPCS) for (const q of R.npcQuests(n)) if (q.st !== 'active' && (!best || QUESTS[q.id].type === 'main')) best = { n, q }; out.push(best ? t('gd.ask', nm(best.n)) + ' ' + where(NPCS[best.n].x > 300 ? 17 : NPCS[best.n].x, NPCS[best.n].x > 300 ? -14 : NPCS[best.n].z) : t('gd.free')); }
+  // a villager who would tell more if they knew you better
+  let hint = null; for (const qid in QUESTS) { const q = QUESTS[qid]; if (!q.trust || c.done[qid] || c.quests[qid] || (q.req && !q.req.every(r => c.done[r]))) continue; const hv = R.hearts(q.trust[0]); if (hv < q.trust[1] && (!hint || hv > hint.h)) hint = { n: q.trust[0], h: hv }; }
+  if (hint && !id && !G.dim) out.push(t('gd.trust', nm(hint.n)));
+  return out.join(' ');
+}
 export const verdictOpen = () => CO.lit('crest') && !CO.choice('verdict');
 export function judge(who, h) {
   if (!verdictOpen()) return null; const c = me(), cu = CO.culprit(), right = who === cu;
   CO.deed({ k: 'q', x: 'verdict', who, h }); R.addVirtue(h, 2);
   if (!right) c.trust[who] = 0; else if (h === 'kind') { c.trust[cu] = 20; R.addItem(makeItem('trinket', c.lvl, 3)); } else if (h === 'clever') R.addGold(250);
-  G.hooks.changed(); R.saveStore(); return right ? t('rk.right.' + h, nm(who)) : t('rk.wrong', nm(who), nm(cu));
+  G.hooks.changed(); R.saveStore(); return (right ? t('rk.right.' + h, nm(who)) : t('rk.wrong', nm(who), nm(cu))) + ' ' + t(right ? 'mo.says' : 'mo.letter', nm(cu)) + ' ' + t('mo.' + cu);
 }

@@ -299,6 +299,7 @@ const VIEWS = {
   quests(b) {
     const c = G.me.c, ids = Object.keys(c.quests), tq = R.trackedQuest();
     b.append(title(t('p.quests')));
+    b.append(h('div', { class: 'guide' }, face(G.npcs.fenna.model), h('p', null, h('b', null, t('npc.fenna') + ': '), '“' + ST.guide() + '”')));
     if (!ids.length) b.append(h('p', null, t('q.none')));
     for (const id of ids) { const q = QUESTS[id]; b.append(h('div', { class: 'qcard' + (id === tq ? ' on' : '') }, h('h3', null, (q.coop ? '👥 ' : '') + t('q.' + id + '.name'), h('em', null, t('qt.' + q.type) + ' · ' + t('lvl') + ' ' + q.lvl)), h('p', null, t(q.type === 'bounty' ? 'bounty.offer' : 'q.' + id + '.offer', c.name)), objs(id), rewards(id), h('div', { class: 'row' }, id !== tq ? btn(t('q.track'), () => { c.track = id; refresh(); }) : h('small', null, '📍 ' + t('q.tracking')), q.type !== 'main' ? btn(t('q.abandon'), () => R.abandon(id), 'ghost') : null))); }
     const rum = c.rum.filter(ST.rumourOpen); if (rum.length) b.append(h('h3', null, t('jr.rum')), h('ul', { class: 'objs' }, rum.map(r => h('li', null, ST.rumourText(r)))));
@@ -363,6 +364,8 @@ const VIEWS = {
     const opts = h('div', { class: 'opts' });
     for (const { id, st } of R.npcQuests(npc)) opts.append(h('button', { class: 'opt ' + st, onclick: () => { sfx('click'); open('dialog', { npc, q: id }); } }, h('b', null, st === 'ready' || st === 'told' ? '?' : st === 'avail' ? '!' : '…'), (st === 'told' ? t('q.told') + ': ' : '') + (QUESTS[id].coop ? '👥 ' : '') + t('q.' + id + '.name'), h('em', null, t('lvl') + ' ' + QUESTS[id].lvl)));
     if (npc === 'roos' && c.quests.c1 && !R.isReady('c1') && !(G.ev && G.ev.s === 'run')) opts.append(h('button', { class: 'opt gold', onclick: () => { GM.startDefend(); closePanel(); } }, h('b', null, '📯'), t('ev.start')));
+    if (npc === 'fenna') opts.append(h('button', { class: 'opt gold', onclick: () => { sfx('click'); speak(npc); open('dialog', { npc, hi: a.hi, v: 'say', text: '“' + ST.guide() + '”' }); } }, h('b', null, '🧭'), t('gd.opt')));
+    if (npc === 'mara' && CO.choice('verdict')) opts.append(h('button', { class: 'opt', onclick: () => { sfx('click'); open('dialog', { npc, hi: a.hi, v: 'say', text: t('mo.mara', t('npc.' + CO.culprit())) + ' ' + t('mo.' + CO.culprit()) }); } }, h('b', null, ic('padlock')), t('mo.opt')));
     if (npc === 'mara' && ST.verdictOpen()) opts.append(h('button', { class: 'opt gold', onclick: () => { sfx('click'); open('dialog', { npc, hi: a.hi, v: 'rk' }); } }, h('b', null, ic('padlock')), t('rk.opt')));
     if (LIKES[npc]) {
       const tk = ST.talk(npc);

@@ -48,6 +48,7 @@ They drive a headless Chromium with Playwright against `http://localhost:8765` (
 | `python3 tests/coop.py` | Two tabs: host and guest see each other, fight together, a co-op event started by the guest, host leaves and the guest takes over. |
 | `python3 tests/company.py` | The shared chronicle: deeds made alone, joining, merging, a decision taken once, the verdict, effects visible on both sides. |
 | `python3 tests/christmas.py` | Chat, the whole Christmas mission with two players, gift, screenshots in `/tmp/ws*.png`. |
+| `python3 tests/act1.py` | Fenna's guide lines, the sparks job, a trust-gated thread and its trace in the world for both players, a flickering Lantern steadied by two players, the motive at the verdict. |
 | `python3 tests/calendar.py` | In-game days pass, the season changes for host and guest, layouts switch, the day is saved. |
 | `python3 tests/season_shots.py christmas,autumn sq,n` | Screenshots of seasons (`/tmp/sn_<season>_<view>.png`); views are defined at the top of the file. |
 | `python3 tests/audio_record.py '[["village",{"place":"village"},20,null]]'` | Records the sound engine to `/tmp/au_<name>.webm`; check loudness with `ffmpeg -i … -af volumedetect -f null -`. Nobody has listened to it this way; it only shows that it plays and how loud. |
@@ -74,6 +75,7 @@ Everything is plain ES modules bundled by esbuild; no framework. The style is de
 | `src/company.js`, `src/story.js` | The family's shared chronicle (append-only deeds that merge between devices) and what the story does with it (virtues, trust, decisions, the culprit) |
 | `src/world.js` | Terrain, sky, day and night, water, trees, grass, weather, the season look (`LOOK0`, `setLook`), colliders incl. switchable groups |
 | `src/village.js`, `src/interiors.js` | The village and the rooms inside the houses |
+| `src/act1.js` | Step 1 of `STORY.md`: flickering Lanterns, lost sparks, what the villagers' threads leave in the world |
 | `src/seasons.js`, `src/christmas.js` | In-game calendar, season looks/layouts/folk, festivals; the Christmas co-op mission |
 | `src/chars.js`, `src/models.js`, `src/portrait.js` | Rigged characters and animation retargeting; which look uses which model, hats and attachments, nameplates; face portraits |
 | `src/audio.js` | Music, ambience, effects, footsteps, voices; all synthesised |
@@ -103,6 +105,8 @@ Everything is plain ES modules bundled by esbuild; no framework. The style is de
 - **Model viewer**: `dev/index.html` + `dev/view.js` show a model with its clips; its bundle and model copies are not committed.
 - **Preview outside GitHub Pages**: `node tools/pack-preview.mjs <outdir>` makes a copy of `docs/` in which models are JSON files, for hosts that only serve web file types.
 
+The story plan (three acts, more levels, a bigger world) is in `STORY.md`, with what the owner decided and what is built. He approved it and chose to start with step 1 (story on the existing island), which is built; step 2 (the causeway and Harrowmere) is next.
+
 ## State on 10 December 2026
 
 Shipped and deployed (the repository matches the last hand-over, "round 12"): four classes with attributes, origins and talent trees; class auras and combos; main story m1 to m5 with a decision each, side quests, bounties, a village defence; the Company chronicle with virtues, trust, rumours, clues and a verdict; walk-in houses and villagers with daily schedules; co-op with relay fallback, trading and chat; the seasons system with four seasons and the Christmas festival; the rebuilt sound engine.
@@ -114,6 +118,8 @@ Shipped and deployed (the repository matches the last hand-over, "round 12"): fo
 - Two players inside the same house.
 - The summer layout (never looked at in a screenshot).
 - All sound: it plays without errors at a sane level, but nobody on the development side has heard it.
+
+- Step 1 of the story (guide, flickering Lanterns, sparks, villager threads): logic tested by `tests/act1.py`; the new texts were not proofread by a native Dutch reader, and the pacing (how often a Lantern flickers, how long it takes to steady, how fast trust opens the threads) is untuned.
 
 ### Open points
 

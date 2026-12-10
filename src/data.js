@@ -193,6 +193,15 @@ export const QUESTS = {
   // Midwinter (December and January): fetch the fir together, then decorate it and the village
   w1: { type: 'coop', coop: true, season: 'winter', giver: 'fenna', lvl: 1, obj: [{ t: 'use', o: 'fir', at: [-84, -34] }, { t: 'use', o: 'stand', last: true, at: [5.6, -4.6] }], rw: { xp: 260, gold: 30, potions: 2 } },
   w2: { type: 'coop', coop: true, season: 'winter', giver: 'fenna', lvl: 1, req: ['w1'], obj: [{ t: 'orn', n: 12, at: [5.6, -4.6] }, { t: 'use', o: 'star', last: true, at: [5.6, -4.6] }], rw: { xp: 700, gold: 120, item: ['trinket', 3, 'wstar'] } },
+  // the first chapter of each villager's own thread: opens when they trust you (hearts), leaves something behind in the world
+  f1: { type: 'side', coop: true, giver: 'fenna', lvl: 1, obj: [{ t: 'use', o: 'sparkhome', n: 3, at: [0, 0] }], rw: { xp: 220, gold: 20, potions: 2 } },
+  t1: { type: 'side', giver: 'mara', lvl: 10, req: ['m5'], trust: ['mara', 2], obj: [{ t: 'item', i: 'moonpetal', n: 3, at: [38, -38] }, { t: 'use', o: 'cairn', last: true, at: [30.5, -104.5] }], rw: { xp: 900, gold: 80 } },
+  t2: { type: 'side', giver: 'bram', lvl: 7, req: ['m3'], trust: ['bram', 2], obj: [{ t: 'item', i: 'ore', n: 6 }, { t: 'use', o: 'oldforge', last: true, at: [-16.5, 105] }], rw: { xp: 700, gold: 60, item: ['weapon', 2] } },
+  t3: { type: 'side', giver: 'wil', lvl: 3, trust: ['wil', 2], obj: [{ t: 'item', i: 'moonpetal', n: 2, at: [38, -38] }, { t: 'item', i: 'herb', n: 4 }, { t: 'talk', npc: 'hilde' }], rw: { xp: 320, gold: 30, potions: 6 } },
+  t4: { type: 'side', giver: 'tobias', lvl: 3, trust: ['tobias', 2], obj: [{ t: 'lore', n: 4 }, { t: 'talk', npc: 'mara' }], rw: { xp: 380, gold: 40 } },
+  t5: { type: 'side', coop: true, giver: 'roos', lvl: 3, trust: ['roos', 2], obj: [{ t: 'talk', npc: 'joris' }, { t: 'talk', npc: 'bram' }, { t: 'talk', npc: 'hilde' }, { t: 'event', ev: 'defend', n: 1, at: [25, 2] }], rw: { xp: 450, gold: 60 } },
+  t6: { type: 'side', giver: 'joris', lvl: 2, trust: ['joris', 2], obj: [{ t: 'kill', e: 'boar', n: 5, at: [-46, -4] }, { t: 'item', i: 'herb', n: 3 }], rw: { xp: 280, gold: 35, potions: 2 } },
+  t7: { type: 'side', giver: 'hilde', lvl: 2, trust: ['hilde', 1], obj: [{ t: 'item', i: 'mushroom', n: 4 }, { t: 'talk', npc: 'wil' }], rw: { xp: 240, gold: 45 } },
   c1: { type: 'coop', coop: true, repeat: true, giver: 'roos', lvl: 2, obj: [{ t: 'event', ev: 'defend', n: 1, at: [25, 2] }], rw: { xpL: 45, gold: 40 } },
   c2: { type: 'coop', coop: true, giver: 'roos', lvl: 7, req: ['m2'], obj: [{ t: 'kill', e: 'marshmother', n: 1, at: [100, 76] }], rw: { xp: 900, gold: 120, item: ['head', 2] } },
   b1: { type: 'bounty', repeat: true, giver: 'board', lvl: 1, obj: [{ t: 'kill', e: 'gloomling', n: 8, at: [22, 52] }], rw: { xpL: 28, gold: 15 } },

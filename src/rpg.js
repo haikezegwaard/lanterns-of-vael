@@ -135,6 +135,7 @@ export function qStatus(id) {
   if (c.quests[id]) return isReady(id) ? 'ready' : 'active';
   if (c.done[id] && !q.repeat) return 'done';
   if (q.req && !q.req.every(r => c.done[r])) return 'locked';
+  if (q.trust && hearts(q.trust[0]) < q.trust[1]) return 'locked'; // a villager's own story opens when they trust you
   if (q.type === 'bounty' && c.lvl < q.lvl) return 'locked';
   return 'avail';
 }
@@ -147,7 +148,7 @@ export function objText(id, i) {
     case 'talk': return t('o.talk', t('npc.' + o.npc));
     case 'kill': return n > 1 ? t('o.kill', t('e.' + o.e), p, n) : t('o.kill1', t('e.' + o.e));
     case 'item': return t('o.item', t('mat.' + o.i), p, n);
-    case 'use': return t('o.use.' + o.o);
+    case 'use': return t('o.use.' + o.o, p, n);
     case 'lore': return t('o.lore', p, n);
     case 'orn': return t('o.orn', p, n);
     default: return t('o.ev.' + o.ev);
