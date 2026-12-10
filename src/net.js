@@ -43,18 +43,18 @@ export const net = {
     peer.on('disconnected', () => { if (this.peer !== peer) return; this.online = false; this.on.status && this.on.status(); try { peer.reconnect && peer.reconnect(); } catch (e) { } });
   },
   join(code, cb) {
-    this.leave(); this.isHost = false; this.code = code; let done = false; const fail = why => { if (done) return; done = true; cb(false, why); };
-    const peer = this.peer = mkPeer();
+    this.leave(); this.isHost = false; this.code = code; let done = false; const fail = why => { if (done) return; done = true; if (this.peer === peer) cb(false, why); }; // a newer join or host() replaces this.peer: an old attempt then stays silent
+    let peer; try { peer = this.peer = mkPeer(); } catch (e) { setTimeout(() => cb(false, 'error'), 0); return; }
     peer.on('open', () => {
       if (this.peer !== peer) return;
       const conn = peer.connect(PREFIX + code, { reliable: true, serialization: 'json' });
-      conn.on('open', () => { if (done) return; done = true; this.hostConn = conn; this.online = true; cb(true); });
+      conn.on('open', () => { if (done || this.peer !== peer) return; done = true; this.hostConn = conn; this.online = true; cb(true); });
       conn.on('data', m => this.on.msg && this.on.msg(m, conn));
       conn.on('close', () => { if (this.hostConn === conn) { this.hostConn = null; this.on.hostLost && this.on.hostLost(); } else fail('closed'); });
       conn.on('error', () => fail('error'));
     });
     peer.on('error', e => fail(e.type || 'error'));
-    setTimeout(() => fail('timeout'), 12000);
+    setTimeout(() => fail('timeout'), 30000); // slow devices are busy starting the game while they connect
   },
   leave() { try { this.peer && this.peer.destroy(); } catch (e) { } this.peer = null; this.hostConn = null; this.conns.clear(); this.online = false; },
   // host -> everyone (optionally except one); client -> host

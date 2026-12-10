@@ -57,13 +57,13 @@ export function initUI() {
       h('div', { id: 'mmwrap' }, h('canvas', { id: 'mm', width: 150, height: 150, onclick: () => open('map') }), h('div', { id: 'mmname' }), h('div', { id: 'clock' })),
       h('div', { id: 'menu' }), h('div', { id: 'tracker' }), h('div', { id: 'xp' }, h('i')), h('div', { id: 'actions' }),
       h('button', { id: 'prompt', class: 'hidden', onclick: () => GM.interact() }), h('div', { id: 'event', class: 'hidden' }),
-      h('div', { id: 'down', class: 'hidden' }), h('div', { id: 'joy', class: 'hidden' }, h('i'))),
+      h('div', { id: 'joining', class: 'hidden' }), h('div', { id: 'down', class: 'hidden' }), h('div', { id: 'joy', class: 'hidden' }, h('i'))),
     h('div', { id: 'fade' }), h('div', { id: 'toasts' }), h('div', { id: 'banner' }), h('div', { id: 'panel', class: 'hidden' }), h('div', { id: 'title', class: 'hidden' }));
   Object.assign(G.ui, { toast, banner, num, flash, dialog: id => open('dialog', { npc: id }), travel: id => open('travel', id), lore: i => open('lore', i), down, prompt, region, event, refresh, trade: showTrade, fade, choice: (q, cb) => open('choice', { q, cb }), confirm: (text, yes, no, cb) => open('confirm', { text, yes, no, cb }), shop: id => { shopTab = 'buy'; open('shop', id); } });
 }
 
 // ============ title ============
-let draft = null;
+let draft = null, wantCode = (new URLSearchParams(location.search).get('join') || '').trim().toUpperCase(); // the friend's world to join once a hero is chosen (typed on the title screen or from an invite link)
 export function showTitle() {
   $('hud').classList.add('hidden'); closePanel(); const T = $('title'); T.classList.remove('hidden'); T.innerHTML = '';
   const st = R.store, jc = new URLSearchParams(location.search).get('join') || '';
@@ -72,7 +72,7 @@ export function showTitle() {
     const D = draft, C = CLASSES[D.cls], left = START_PTS - ATTRS.reduce((a, k) => a + (D.attr[k] || 0), 0), re = () => showTitle();
     const val = k => C.attr[k] + (D.attr[k] || 0) + (ORIGINS[D.origin].a === k ? 2 : 0);
     box.classList.add('mk');
-    box.append(h('h2', null, t('new.title')), h('div', { class: 'mkg' },
+    box.append(h('h2', null, t('new.title')), wantCode.length === 4 ? h('small', { class: 'hint joinnote' }, '👥 ' + t('title.joining', wantCode)) : null, h('div', { class: 'mkg' },
       h('div', { class: 'mkc' },
         h('input', { id: 'nm', maxlength: 12, placeholder: t('new.name'), value: D.name, oninput: e => D.name = e.target.value }),
         h('h3', null, t('new.cls')),
@@ -100,12 +100,12 @@ export function showTitle() {
       h('button', { class: 'del', title: t('delete'), onclick: e => { if (e.target.dataset.sure) { st.chars.splice(st.chars.indexOf(c), 1); R.saveStore(); showTitle(); } else { e.target.dataset.sure = 1; e.target.textContent = t('sure'); } } }, '✕')))));
     else box.append(h('p', { class: 'intro' }, t('title.intro')));
     box.append(btn('＋ ' + t('title.new'), () => { draft = { name: '', cls: 'warrior', color: COLORS[Math.floor(Math.random() * COLORS.length)], diff: 'normal', origin: 'farm', attr: R.recAttr('warrior', START_PTS), auto: false }; showTitle(); }, st.chars.length ? '' : 'gold big'),
-      h('label', { class: 'join' }, t('title.join'), h('input', { id: 'jc', maxlength: 4, placeholder: 'ABCD', value: jc, autocapitalize: 'characters' })));
+      h('label', { class: 'join' }, t('title.join'), h('input', { id: 'jc', maxlength: 4, placeholder: 'ABCD', value: wantCode, autocapitalize: 'characters', autocomplete: 'off', oninput: e => { wantCode = e.target.value.trim().toUpperCase(); } })));
   }
   T.append(h('div', { class: 'twrap' + (draft ? ' making' : '') }, h('div', { class: 'logo' }, h('h1', null, t('game')), h('p', null, t('tagline'))), box,
     h('div', { class: 'rot' }, '📱↻ ' + t('rot')), h('div', { class: 'tfoot' }, ['nl', 'en'].map(l => h('button', { class: 'chip' + (lang() === l ? ' on' : ''), onclick: () => { setLang(l); st.set.lang = l; R.saveStore(); showTitle(); } }, l === 'nl' ? 'Nederlands' : 'English')))));
 }
-function start(c) { initAudio(); const code = ($('jc') ? $('jc').value : '').trim().toUpperCase(); $('title').classList.add('hidden'); $('title').innerHTML = ''; G.startGame(c, code.length === 4 ? code : null); }
+function start(c) { initAudio(); const code = wantCode; wantCode = ''; $('title').classList.add('hidden'); $('title').innerHTML = ''; G.startGame(c, code.length === 4 ? code : null); }
 
 // ============ HUD ============
 export function showHud() {
@@ -312,7 +312,7 @@ const VIEWS = {
     if (net.isHost) {
       b.append(h('p', null, t('so.code')), h('div', { class: 'code' }, st.set.code, h('small', null, net.online ? '🟢 ' + t('so.online') : '🔴 ' + t('so.offline'))),
         btn('🔗 ' + t('so.copy'), e => { navigator.clipboard && navigator.clipboard.writeText(link).then(() => { e.target.textContent = '✓ ' + t('so.copied'); }, () => { }); }),
-        h('p', null, t('so.joinh')), h('div', { class: 'row' }, h('input', { id: 'jc2', maxlength: 4, placeholder: 'ABCD', autocapitalize: 'characters' }), btn(t('so.join'), () => { const v = $('jc2').value.trim().toUpperCase(); if (v.length === 4 && v !== st.set.code) join(v); }, 'gold')));
+        h('p', null, t('so.joinh')), h('div', { class: 'row' }, h('input', { id: 'jc2', maxlength: 4, placeholder: 'ABCD', autocapitalize: 'characters' }), btn(t('so.join'), () => join($('jc2').value), 'gold')));
     } else b.append(h('p', null, t('so.in', net.code)), btn(t('so.leave'), () => { GM.hostOwn(); closePanel(); }));
     if (G.others.size) b.append(h('h3', null, t('so.party')), h('div', { class: 'list' }, [...G.others.values()].map(o => h('div', { class: 'srow' }, h('div', null, CLASSES[o.cls].icon + ' ' + o.name + ' · ' + t('lvl') + ' ' + o.lvl), btn('🤝 ' + t('tr.trade'), () => { closePanel(); GM.tradeAsk(o.id); })))));
     b.append(h('small', { class: 'hint' }, t('so.hint')));
@@ -394,7 +394,15 @@ const VIEWS = {
     b.append(h('h2', null, t('lan.' + from)), h('p', { class: 'say' }, t(lit.length ? 'travel.d' : 'travel.none')), h('div', { class: 'opts' }, lit.map(id => h('button', { class: 'opt gold', onclick: () => { const L = LANTERNS[id]; GM.teleport(L.x + 1, L.z + 3.6 * L.s); closePanel(); } }, h('b', null, '🏮'), t('lan.' + id)))), btn(t('close'), closePanel, 'ghost'));
   },
 };
-function join(code) { toast(t('so.joining', code)); closePanel(); GM.joinWorld(code, (ok) => toast(ok ? '👥 ' + t('so.joined', code) : t('so.fail', code), 'gold')); }
+// join a friend's world by its code; always says what is happening, and why it did not work
+function join(code, wait) {
+  code = (code || '').trim().toUpperCase(); if (code.length !== 4) { toast(t('so.badcode'), 'bad'); return; }
+  if (code === R.store.set.code) { // our own code: only a mistake if we really are the one hosting it (a second tab of the same browser shares the code)
+    if (wait) { setTimeout(() => { if (G.me) join(code); }, 3500); return; } if (net.isHost && net.online) { toast(t('so.owncode'), 'bad'); return; }
+  }
+  const J = $('joining'); J.textContent = '⏳ ' + t('so.joining', code); J.classList.remove('hidden'); closePanel();
+  GM.joinWorld(code, (ok, why) => { J.classList.add('hidden'); if (ok) { toast('👥 ' + t('so.joined', code), 'gold'); banner(t('so.joined', code)); } else toast(t(why === 'peer-unavailable' ? 'so.fail' : 'so.fail2', code), 'bad'); });
+}
 export { join as joinCode };
 
 // ============ touch joystick ============

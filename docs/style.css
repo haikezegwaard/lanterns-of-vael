@@ -240,3 +240,4 @@ input:focus { border-color: var(--gold); }
 .opt.way span { flex: 1; } .opt.off { opacity: .45; } .opt.way b .ic { font-size: 24px; } .virs { display: flex; gap: 14px; flex-wrap: wrap; font-weight: 700; margin: 4px 0; } .virs .ic { font-size: 18px; } .virs b { color: #fff; }
 .coname { width: 100%; font: 700 18px Cinzel, serif; color: var(--gold); margin-bottom: 6px; } .chron em { font-style: normal; color: #a9a290; font-size: 12px; } .wtxt small { letter-spacing: .08em; color: #ff8ab0; }
 .who.r .wtxt small { letter-spacing: 0; color: #c9c2b0; }
+#joining { top: calc(64px + var(--st)); left: 50%; transform: translateX(-50%); padding: 8px 18px; border-radius: 99px; background: var(--glass); border: 1px solid var(--gold2); font-weight: 800; color: var(--gold); animation: pulse 1.4s infinite; white-space: nowrap; } .joinnote { color: var(--gold); font-weight: 700; }

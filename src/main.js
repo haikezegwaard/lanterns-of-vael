@@ -62,7 +62,7 @@ async function boot() {
 }
 G.startGame = (c, code) => {
   GM.spawnPlayer(c); UI.showHud(); GM.hostOwn(); GM.updateMarkers(); setAudio(R.store.set.sound, R.store.set.music);
-  if (code && code !== R.store.set.code) UI.joinCode(code);
+  if (code) UI.joinCode(code, true);
   if (!c.done.m1 && !c.quests.m1) { setTimeout(() => G.ui.banner(t('game'), t('start.hint')), 900); setTimeout(() => G.me && G.ui.toast(t(matchMedia('(pointer:coarse)').matches ? 'hint.touch' : 'hint.desk'), 'gold'), 4500); }
 };
 G.exitToTitle = () => { R.saveStore(); net.leave(); GM.shutdown(); UI.showTitle(); };
