@@ -25,10 +25,11 @@ export const hasChar = k => !!(PACK && TPL[k]);
 
 // Files are fetched as base + name; a host that can only serve web file types can add <meta name="vael:packed"> and
 // provide each file as name + '.json' ({ "b64": "..." }) instead.
+// the build stamp (meta vael:v, written by build.sh) keeps browsers from using an older cached copy of a model
 export async function loadChars(base = 'models/', onProgress) {
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), packed = !!document.querySelector('meta[name="vael:packed"]'); let done = 0; const total = MODELS.length + 1, tick = () => onProgress && onProgress(++done / total);
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), packed = !!document.querySelector('meta[name="vael:packed"]'), vm = document.querySelector('meta[name="vael:v"]'), ver = vm ? '?v=' + vm.content : ''; let done = 0; const total = MODELS.length + 1, tick = () => onProgress && onProgress(++done / total);
   const get = async name => {
-    const r = await fetch(base + name + (packed ? '.json' : '')); if (!r.ok) throw new Error(name + ' ' + r.status); if (!packed) return r.arrayBuffer();
+    const r = await fetch(base + name + (packed ? '.json' : '') + ver); if (!r.ok) throw new Error(name + ' ' + r.status); if (!packed) return r.arrayBuffer();
     const bin = atob((await r.json()).b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); return u8.buffer;
   };
   const beasts = Object.keys(CREATURES).map(k => get(k + '.glb').then(b => loader.parseAsync(b, base)).then(g => { CTPL[k] = prepCreature(k, g); }).catch(() => { })); // optional: a missing creature falls back to the hand-built one
