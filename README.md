@@ -9,7 +9,13 @@ Every player hosts their own world under a 4-letter code (👥 menu). To play to
 on the start screen or in the 👥 menu. Browsers connect directly to each other (WebRTC via the free PeerJS broker),
 so it works best on the same Wi-Fi; the host should keep the game tab open and in front.
 
-### How devices find each other
+### Chat, sound and Midwinter
+
+- **Chat** (button with the speech balloons, or `T`; only shown when someone else is in your world): twelve quick phrases that every player reads in their own language, plus a free text line. The line appears at the left and as a balloon over the speaker.
+- **Sound** is made in the browser (no audio files): music that follows where you are (village, indoors, wild, night, Gloom, battle), wind, birds, crickets, the hearth fire, footsteps per surface and little voices for villagers. Sound and music can be switched off separately in the settings. On an iPhone the silent switch mutes it.
+- **Midwinter** (`src/season.js`) is a seasonal co-op story that exists in December and January: Fenna asks the Company to fetch a fir from the Whisperwood (whoever carries it is slow, and the wolves come), set it up in the square, and collect twelve decorations: one from each of seven villagers and five frost stars, two of them inside houses. Every decoration is a deed in the chronicle, so the tree grows for the whole family: wreaths on the doors at 3, strings of lights around the square at 6, and at 12 the tree can be lit, with a gift for every hero. Add `?season=winter` to the address to play it in another month, `?season=off` to hide it.
+
+## How devices find each other
 
 `src/net.js` first tries a direct connection (PeerJS, WebRTC). When two devices cannot reach each other directly (mobile data, strict routers) it falls back to a relay: both sides pass their messages through a public MQTT broker over WebSocket (`BROKERS`, tried in order; a host listens on all of them). `?net=relay` skips the direct attempt, for testing. The brokers are free public services without any guarantee; replace the list with your own broker if you ever run one.
 

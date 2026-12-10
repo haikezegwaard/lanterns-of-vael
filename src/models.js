@@ -295,6 +295,21 @@ export function makeLabel(text, color = '#fff', size = 30) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, fog: false })); s.scale.set(w / c.height * .5, .5, 1); s.userData.asp = w / c.height; s.renderOrder = 5; return s;
 }
+const sprite = (c, hgt) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, fog: false })); s.scale.set(c.width / c.height * hgt, hgt, 1); s.userData.asp = c.width / c.height; s.renderOrder = 5; return s; };
+// the nameplate over another player's head: a dark pill with the level in a badge of the hero's own colour
+export function makePlate(name, lvl, color) {
+  const c = document.createElement('canvas'), g = c.getContext('2d'), H = 56, font = '800 30px Nunito, system-ui, sans-serif'; g.font = font; const tw = Math.ceil(g.measureText(name).width), w = tw + H + 30; c.width = w; c.height = H;
+  g.fillStyle = 'rgba(12,10,22,.78)'; g.beginPath(); g.roundRect(1, 4, w - 2, H - 8, (H - 8) / 2); g.fill(); g.lineWidth = 2; g.strokeStyle = 'rgba(232,196,104,.75)'; g.stroke();
+  const col = '#' + new THREE.Color(color).getHexString(); g.fillStyle = col; g.beginPath(); g.arc(H / 2, H / 2, H / 2 - 3, 0, 6.283); g.fill(); g.lineWidth = 3; g.strokeStyle = '#f4dc9c'; g.stroke();
+  g.textBaseline = 'middle'; g.textAlign = 'center'; g.font = '800 27px Nunito, system-ui, sans-serif'; g.lineWidth = 5; g.strokeStyle = 'rgba(10,8,20,.8)'; g.strokeText(lvl, H / 2, H / 2 + 1); g.fillStyle = '#fff'; g.fillText(lvl, H / 2, H / 2 + 1);
+  g.font = font; g.textAlign = 'left'; g.fillStyle = '#fff'; g.fillText(name, H + 8, H / 2 + 1); return sprite(c, .46);
+}
+// a speech bubble: light, rounded, with a little tail
+export function makeBubble(text) {
+  const c = document.createElement('canvas'), g = c.getContext('2d'), H = 64, font = '800 30px Nunito, system-ui, sans-serif'; g.font = font; const w = Math.ceil(g.measureText(text).width) + 44; c.width = w; c.height = H;
+  g.fillStyle = 'rgba(255,250,238,.96)'; g.beginPath(); g.roundRect(2, 2, w - 4, H - 16, 20); g.fill(); g.beginPath(); g.moveTo(w / 2 - 10, H - 15); g.lineTo(w / 2, H - 2); g.lineTo(w / 2 + 10, H - 15); g.fill();
+  g.font = font; g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillStyle = '#1a1424'; g.fillText(text, w / 2, (H - 14) / 2 + 2); return sprite(c, .56);
+}
 export function markerSprite(kind) { // '!' available, '?' ready, '.' in progress
   let t = texCache.get(kind);
   if (!t) {

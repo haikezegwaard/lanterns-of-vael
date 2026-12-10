@@ -210,7 +210,7 @@ input:focus { border-color: var(--gold); }
 .attr { display: flex; align-items: center; gap: 9px; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .08); border-radius: 10px; padding: 5px 9px; } .attr > .ic { font-size: 26px; color: var(--gold); }
 .attr.main { border-color: var(--gold2); background: rgba(240, 190, 90, .1); } .attr > div { flex: 1; display: flex; flex-direction: column; min-width: 0; } .attr span { font-weight: 800; } .attr small { font-size: 12px; line-height: 1.25; color: #c9c2b0; }
 .attr > b { font: 800 19px Nunito; min-width: 26px; text-align: center; color: var(--gold); }
-.pm { width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(#f0c96a, #c98f2e); color: #2a1a05; font: 900 20px/1 Nunito; flex: none; } .pm:disabled { background: #3a3a44; color: #777; }
+.pmb { width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(#f0c96a, #c98f2e); color: #2a1a05; font: 900 20px/1 Nunito; flex: none; } .pmb:disabled { background: #3a3a44; color: #777; }
 .dot { font-style: normal; margin-left: 6px; background: #e0a030; color: #201000; border-radius: 9px; padding: 0 6px; font-size: 12px; }
 .stats.big { display: grid; grid-template-columns: repeat(3, auto); gap: 4px 14px; font-size: 14px; margin: 0; } .stats .ic { color: var(--gold); }
 /* talent tree */
@@ -242,3 +242,15 @@ input:focus { border-color: var(--gold); }
 .who.r .wtxt small { letter-spacing: 0; color: #c9c2b0; }
 #joining { top: calc(64px + var(--st)); left: 50%; transform: translateX(-50%); padding: 8px 18px; border-radius: 99px; background: var(--glass); border: 1px solid var(--gold2); font-weight: 800; color: var(--gold); animation: pulse 1.4s infinite; white-space: nowrap; } .joinnote { color: var(--gold); font-weight: 700; }
 .netlog { margin-top: 8px; font-size: 12px; color: #a9a290; } .netlog summary { cursor: pointer; } .netlog pre { white-space: pre-wrap; font: 11px/1.5 ui-monospace, monospace; background: rgba(0, 0, 0, .3); border-radius: 8px; padding: 8px; margin: 6px 0 0; -webkit-user-select: text; user-select: text; }
+
+/* party members: a small portrait, name, health */
+#party { gap: 7px; } .pm { width: 190px; gap: 8px; padding: 3px 12px 3px 3px; border-radius: 26px 10px 10px 26px; background: linear-gradient(90deg, rgba(12, 10, 22, .82), rgba(12, 10, 22, .45) 80%, rgba(12, 10, 22, 0)); font: 700 13px Nunito; }
+.pm b { position: relative; flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-content: center; font-size: 20px; color: #fff; border: 2px solid; border-color: #f7e3b0 #c9a45a #7d5f28 #c9a45a; box-shadow: 0 0 0 1.5px #17110a, 0 2px 6px #000b; background: radial-gradient(circle at 50% 28%, color-mix(in srgb, var(--pc, #446) 55%, #fff), var(--pc, #446) 55%, #0c0a14); }
+.pm b .face { border-radius: 50%; } .pm b .fb { font-size: 20px; } .pm b em { position: absolute; right: -5px; bottom: -5px; min-width: 18px; height: 18px; border-radius: 9px; font: 800 10px/16px Cinzel, serif; font-style: normal; text-align: center; color: var(--gold); border: 1px solid var(--gold); background: #1a1428; }
+.pm span { font: 700 13px Cinzel, serif; color: var(--gold); display: block; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .pm .bar { height: 9px; border-radius: 4px; border: 1px solid #050308; box-shadow: 0 0 0 1px #9a7a3a; background: #1a0d10; }
+
+/* chat */
+#chatlog { left: calc(8px + var(--sl)); top: calc(210px + var(--st)); display: flex; flex-direction: column; gap: 3px; max-width: min(340px, 60vw); pointer-events: none; }
+.cl { background: rgba(12, 10, 22, .78); border-radius: 10px; padding: 4px 10px; font: 600 14px Nunito; width: fit-content; max-width: 100%; overflow-wrap: anywhere; animation: fadein .2s; } .cl.me { opacity: .8; } @keyframes fadein { from { opacity: 0; transform: translateY(4px); } }
+.phrases { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; } .phrases .chip { font-size: 15px; padding: 8px 14px; } .chatrow input { flex: 1; min-width: 0; } .chathist { display: flex; flex-direction: column; gap: 3px; margin-top: 10px; max-height: 30vh; overflow: auto; } .chathist .cl { animation: none; }
+@media (max-height: 520px) { #chatlog { top: calc(60px + var(--st)); left: calc(200px + var(--sl)); } }

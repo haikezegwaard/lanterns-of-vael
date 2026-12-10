@@ -13,13 +13,15 @@ import * as UI from './ui.js';
 import * as GM from './game.js';
 import * as R from './rpg.js';
 import { setLang, t } from './i18n.js';
-import { initAudio, setAudio, setMood } from './audio.js';
+import { initAudio, setAudio, setScene } from './audio.js';
+import * as AU from './audio.js';
 import { net } from './net.js';
 import { clamp, angLerp, dist } from './util.js';
 import { makeItem, CLASSES } from './data.js';
 import { initPortrait, drawPortrait } from './portrait.js';
 import * as CO from './company.js';
 import * as ST from './story.js';
+import * as SE from './season.js';
 
 let renderer, scene, camera, composer, last = 0, saveT = 0, moodT = 0, basePR = 1, resScale = 1, ftAvg = 16, resT = 0;
 const keys = {}, ptrs = new Map(), camPos = new THREE.Vector3(0, 30, 50), camLook = new THREE.Vector3(), want = new THREE.Vector3();
@@ -77,7 +79,7 @@ function bindInput(canvas) {
     if (e.target.tagName === 'INPUT') return; const k = e.key.toLowerCase(); if (k === 'tab' || k === ' ') e.preventDefault(); if (e.repeat) return; keys[k] = true; initAudio();
     if (!G.me) return;
     if (k === 'escape') { UI.panelOpen() ? UI.closePanel() : UI.open('settings'); return; }
-    const P = { i: 'bag', b: 'bag', l: 'quests', j: 'quests', c: 'hero', m: 'map', p: 'social' }[k]; if (P) { UI.open(P); return; }
+    const P = { i: 'bag', b: 'bag', l: 'quests', j: 'quests', c: 'hero', m: 'map', p: 'social', t: G.others.size ? 'chat' : undefined }[k]; if (P) { UI.open(P); return; }
     if (UI.panelOpen()) return;
     if (k >= '1' && k <= '4' && k.length === 1) { if (+k <= CLASSES[G.me.c.cls].skills.length) GM.useSkill(+k - 1); } else if (k === 'q') GM.usePotion(); else if (k === 'shift') GM.roll(); else if (k === 'e' || k === 'f' || k === 'enter') GM.interact(); else if (k === 'tab') cycleTarget();
   });
@@ -146,8 +148,11 @@ function loop(ts) {
   G.world.update(dt, me ? G.hour : 18.2, gloom, mist, camera.position, px, py, pz);
   FX.updateFx(dt); UI.frame(dt);
   if (composer) composer.render(dt); else renderer.render(scene, camera);
-  moodT -= dt; if (moodT <= 0) { moodT = 1; setMood(gloom > .4 ? 2 : G.world.night > .5 ? 1 : 0); }
+  moodT -= dt; if (moodT <= 0) { // tell the sound engine where we are: it picks the tune and the background sounds
+    moodT = .5; const rg = me ? G.region : null;
+    setScene({ place: !me ? 'title' : rg === 'village' ? 'village' : 'wild', night: G.world.night > .5, gloom: gloom > .4, indoors: !!rm, combat: !!me && G.now - me.lastCombat < 6 && !me.down, water: rg === 'lake', marsh: rg === 'marsh', hearth: !!me && !rm && Math.hypot(px, pz) < 14, festive: !!me && !rm && SE.lit() && Math.hypot(px, pz) < 40 }); }
   saveT += dt; if (saveT > 15 && me) { saveT = 0; R.saveStore(); }
 }
-G.debug = { GM, R, UI, net, height, mk: makeItem, CL: CLASSES, MD, CO, ST }; window.VAEL = G;
+addEventListener('pointerdown', initAudio, true); addEventListener('keydown', initAudio, true); // browsers only allow sound after the first tap or key
+G.debug = { GM, R, UI, net, height, mk: makeItem, CL: CLASSES, MD, CO, ST, AU, SE }; window.VAEL = G;
 requestAnimationFrame(() => setTimeout(boot, 30)); // let the loading screen paint first

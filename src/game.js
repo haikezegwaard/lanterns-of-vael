@@ -6,11 +6,12 @@ import { height, biome, pathDist, GEO, glowSprite } from './world.js';
 import * as MD from './models.js';
 import * as FX from './fx.js';
 import { t } from './i18n.js';
-import { sfx } from './audio.js';
+import { sfx, step, speak } from './audio.js';
 import { clamp, lerp, smooth, dist, angLerp, angDiff, rand, rng, pick } from './util.js';
 import { net } from './net.js';
 import * as CO from './company.js';
 import * as ST from './story.js';
+import * as SE from './season.js';
 import { store, saveStore, calcStats, refreshStats, enterWorld, rankMult, skillCd, DIFF, rewardKill, credit, canUse, addMat, addItem, gainXp, isReady, objText, npcMarker, trackedQuest, questTarget } from './rpg.js';
 
 const r2 = v => Math.round(v * 100) / 100;
@@ -48,6 +49,19 @@ export function setupObjects() {
     const tg = glowSprite(0x9dffb0, 4.5, .55); tg.position.y = 2.2; tree.add(tg); tree.position.set(1.6, height(1.6, 11), 11); sc.add(tree); W.addCol(1.6, 11, .3);
     const sp = P.spring = new THREE.Group(), L = LANTERNS.wood; for (let i = 0; i < 7; i++) { const s = glowSprite(0x8dffa0, 1.6, .7); s.position.set(Math.sin(i * .9) * 4.2, .7 + (i % 3) * .5, Math.cos(i * .9) * 4.2); sp.add(s); } sp.position.set(L.x, height(L.x, L.z), L.z); sc.add(sp);
     P.pebble = makePet(); P.pebble.position.set(W.rooms[3].x + 1.6, 3.4, W.rooms[3].z + .4); sc.add(P.pebble); tree.visible = sp.visible = P.pebble.visible = false; }
+  // Midwinter: the fir in the wood, the tree in the square, frost stars to find
+  SE.build(sc, W); W.winter = SE.WINTER;
+  if (SE.WINTER) {
+    const [fx, fz] = SE.FIR, [tx, tz] = SE.TREE, me = () => G.me;
+    G.inter.push({ kind: 'fir', x: fx, z: fz, r: 4, ok: () => (canUse('fir') === 'ok' || canUse('stand') === 'ok') && !SE.tree() && !me().carry, label: () => '🌲 ' + t('int.fir'), on: () => { if (canUse('fir') === 'ok') credit('use', 'fir'); me().carry = true; sfx('roots'); G.ui.toast('🌲 ' + t('ws.carry'), 'gold'); SE.refresh(); if (net.isHost) ambush(me().id); else net.send({ t: 'amb' }); } });
+    G.inter.push({ kind: 'stand', x: tx, z: tz, r: 5, ok: () => !!me().carry && !SE.tree(), label: () => '🌲 ' + t('int.stand'), on: () => { me().carry = false; SE.placeTree(); credit('use', 'stand'); sfx('complete'); FX.column(tx, height(tx, tz), tz, 0x9dffb0, 50); G.ui.banner(t('ws.treeup'), t('ws.treeup2')); } });
+    G.inter.push({ kind: 'tree', x: tx, z: tz, r: 4.6, ok: () => SE.tree(), label: () => SE.lit() ? (me().c.flags[SE.giftKey] ? '🎄 ' + t('ws.merry') : '🎁 ' + t('int.gift')) : SE.count() >= SE.NEED ? '⭐ ' + t('int.star') : '🎄 ' + t('ws.progress', SE.count(), SE.NEED),
+      on: () => { const c = me().c;
+        if (SE.lit()) { if (!c.flags[SE.giftKey]) { c.flags[SE.giftKey] = 1; addItem(makeItem(pick(SLOTS), c.lvl, 2)); c.potions += 3; sfx('chest'); G.ui.toast('🎁 ' + t('ws.gift'), 'gold'); saveStore(); } else G.ui.toast('🎄 ' + t('ws.merry')); }
+        else if (SE.count() >= SE.NEED) { SE.light(); credit('use', 'star'); festive(); }
+        else G.ui.toast('🎄 ' + t('ws.hint'), 'gold'); } });
+    for (const s of SE.starSpots()) G.inter.push({ kind: 'fstar', x: s.x, z: s.z, r: 2.4, ok: () => SE.tree() && !SE.gave(s.id) && (!s.rm || me().inside === s.rm), label: () => '❄️ ' + t('int.fstar'), on: () => { if (SE.addOrn(s.id)) { sfx('pick'); gainXp(40); FX.burst(s.x, height(s.x, s.z) + 1, s.z, 0xbfe8ff, 18, 4); G.ui.toast('❄️ ' + t('ws.found', SE.count(), SE.NEED), 'gold'); } } });
+  }
   G.folk = FOLK.map(f => { const [x, z] = f.path[0], y = height(x, z), o = { x, z, y, path: f.path, pi: 0, wait: 2 + Math.random() * 5, sp: 1.3, rate: f.rate || 1, seat: f.seat };
     o.model = MD.makeHumanoid({ look: f.look }); o.model.position.set(x, y, z); o.model.rotation.y = f.path[0][4] !== undefined ? Math.atan2(f.path[0][4] - x, f.path[0][5] - z) : 0; sc.add(o.model); return o; });
   for (const id in LANTERNS) { const L = LANTERNS[id]; G.inter.push({ kind: 'lantern', id, x: L.x, z: L.z, r: 3.4 * L.s, label: () => t(isLit(id) ? 'int.travel' : 'int.lantern'), on: () => useLantern(id) }); }
@@ -384,15 +398,37 @@ function updateMe(dt) {
   let tvx = 0, tvz = 0; // ease velocity toward the input direction (smooth starts, stops and turns)
   if (me.rollT > 0) { me.rollT -= dt; me.vx = me.rdx * st.spd * 2.4; me.vz = me.rdz * st.spd * 2.4; }
   else {
-    if (len > .15) { const k = Math.min(1, len) / len, wx = (Math.cos(yaw) * I.x - Math.sin(yaw) * I.y) * k, wz = (-Math.sin(yaw) * I.x - Math.cos(yaw) * I.y) * k; tvx = wx * st.spd; tvz = wz * st.spd; if (G.now > me.faceT) me.ry = angLerp(me.ry, Math.atan2(wx, wz), Math.min(1, dt * 11)); }
+    if (len > .15) { const k = Math.min(1, len) / len, wx = (Math.cos(yaw) * I.x - Math.sin(yaw) * I.y) * k, wz = (-Math.sin(yaw) * I.x - Math.cos(yaw) * I.y) * k; const sp = st.spd * (me.carry ? .62 : 1); tvx = wx * sp; tvz = wz * sp; if (G.now > me.faceT) me.ry = angLerp(me.ry, Math.atan2(wx, wz), Math.min(1, dt * 11)); }
     const a = Math.min(1, dt * (len > .15 ? 11 : 15)); me.vx += (tvx - me.vx) * a; me.vz += (tvz - me.vz) * a;
   }
   dx = me.vx * dt; dz = me.vz * dt; me.moving = Math.hypot(me.vx, me.vz) > .7;
+  if (me.moving && me.rollT <= 0) { me.stepD = (me.stepD || 0) + Math.hypot(dx, dz); if (me.stepD > 2.1) { me.stepD = 0; step(me.inside ? 'wood' : Math.hypot(me.x, me.z) < 9.3 ? 'stone' : 'grass'); } }
   if ((dx || dz) && !tryMove(me.x + dx, me.z + dz) && !tryMove(me.x + dx, me.z) && !tryMove(me.x, me.z + dz)) me.vx = me.vz = 0;
   me.y = height(me.x, me.z);
   if (G.props && G.props.spring.visible && me.hp < st.hp && dist(me.x, me.z, LANTERNS.wood.x, LANTERNS.wood.z) < 12) me.hp = Math.min(st.hp, me.hp + st.hp * .04 * dt); // the spirit of the wood heals
   if (I.attack) attack();
 }
+// ---- chat: a quick phrase (sent as a key, so everyone reads it in their own language) or a typed line ----
+export const PHRASES = ['hi', 'help', 'come', 'follow', 'wait', 'look', 'thanks', 'well', 'yes', 'no', 'heal', 'sorry'];
+export function chat(q, x) { const me = G.me; if (!me) return; x = x ? String(x).trim().slice(0, 80) : ''; if (!q && !x) return; const m = { t: 'chat', from: me.id, q: q || undefined, x: q ? undefined : x }; net.send(m); showChat(m); }
+function showChat(m) {
+  const mine = m.from === G.me.id, who = mine ? G.me : G.others.get(m.from); if (!who) return; if (m.q && !PHRASES.includes(m.q)) return;
+  const name = mine ? G.me.c.name : who.name, text = m.q ? t('chat.' + m.q) : String(m.x || '').slice(0, 80); if (!text) return;
+  G.ui.chat(name, text, mine, mine ? G.me.c.color : who.color); if (!mine) speak(name, 5);
+  if (who.bub) { G.scene.remove(who.bub); who.bub.material.map.dispose(); who.bub.material.dispose(); }
+  who.bub = MD.makeBubble(text.length > 30 ? text.slice(0, 29) + '…' : text); who.bubT = G.now + 6; G.scene.add(who.bub);
+}
+// the speech bubble floats over the head of whoever spoke, for a few seconds
+function bubble(o) {
+  const b = o.bub; if (!b) return; if (G.now > o.bubT) { G.scene.remove(b); b.material.map.dispose(); b.material.dispose(); o.bub = null; return; }
+  const k = clamp(Math.hypot(G.camera.position.x - o.x, G.camera.position.z - o.z), 3.5, 30), h = k * .05; b.scale.set(b.userData.asp * h, h, 1); b.position.set(o.x, o.y + (o === G.me ? 2.3 : 2.25 + k * .05) + h * .5, o.z);
+}
+
+// ---- Midwinter helpers ----
+function ambush(pid) { const l = [], [x, z] = SE.FIR, lvl = Math.max(1, Math.min(4, G.me.c.lvl)); const n = Math.min(5, 2 + G.others.size); for (let i = 0; i < n; i++) { const a = i * 6.283 / n + .6; l.push(spawnTemp('wolf', lvl, x + Math.sin(a) * 11, z + Math.cos(a) * 11, pid)); } net.send({ t: 'sp', l: l.map(encE) }); G.ui.toast('🐺 ' + t('ws.wolves'), 'bad'); }
+function festive() { const [x, z] = SE.TREE, y = height(x, z); sfx('lantern'); G.ui.banner(t('ws.lit'), t('ws.lit2')); for (let i = 0; i < 8; i++) after(i * .35, () => { FX.column(x + rand(-6, 6), y, z + rand(-6, 6), [0xff5a4a, 0xffd23a, 0x5ad0ff, 0x7dff8a][i % 4], 30); FX.burst(x + rand(-5, 5), y + rand(6, 10), z + rand(-5, 5), 0xffe9a0, 26, 7, .9, .7); }); }
+// a hero who carries the fir shows it on their back
+function tow(o, model) { if (o.carry && !o.carryM) { o.carryM = SE.carryMesh(); model.add(o.carryM); } else if (!o.carry && o.carryM) { model.remove(o.carryM); o.carryM = null; } }
 // ---- the world as the Company made it ----
 function makePet() { const m = MD.makeEnemyModel(ENEMIES.golem); m.scale.setScalar((m.userData.baseScale || 1) * .17); m.userData.baseScale = m.scale.x; return m; }
 export function applyWorld() {
@@ -400,13 +436,15 @@ export function applyWorld() {
   refreshLanterns(); G.props.sapling.visible = h2 === 'brave'; G.props.spring.visible = h2 === 'kind'; G.props.pebble.visible = h4 === 'clever';
   G.peace = { wisp: h3 === 'kind' || h3 === 'clever', bat: h4 === 'brave' };
   for (const id of CO.SUSPECTS) { const o = G.npcs[id]; o.gone = CO.gone(id); }
+  SE.refresh();
   if (me.c.flags.pet && !me.pet) { me.pet = makePet(); me.pet.position.set(me.x, me.y, me.z); G.scene.add(me.pet); }
   const hp = me.st.hp; refreshStats(); if (me.st.hp > hp) me.hp += me.st.hp - hp;
 }
 // someone else's deed arrived: tell the player about the ones that matter
 function announce(d) {
   if (!G.me || d.by === G.me.id) return;
-  if (d.k === 'q') G.ui.toast('📜 ' + t('ch.news', CO.names(d.w, null), d.x === 'verdict' ? t('npc.' + d.who) : t('ch.' + d.x.slice(2) + '.' + d.h)), 'gold');
+  if (d.k === 'ws') { G.ui.toast('🎄 ' + (d.h === 'tree' ? t('ws.treeup') : d.h === 'lit' ? t('ws.lit') : t('ws.ornby', CO.heroName(d.by), SE.count(), SE.NEED)), 'gold'); if (d.h === 'lit' && dist(G.me.x, G.me.z, SE.TREE[0], SE.TREE[1]) < 60) festive(); }
+  else if (d.k === 'q') G.ui.toast('📜 ' + t('ch.news', CO.names(d.w, null), d.x === 'verdict' ? t('npc.' + d.who) : t('ch.' + d.x.slice(2) + '.' + d.h)), 'gold');
   else if (d.k === 'done' && QUESTS[d.q]) G.ui.toast('📜 ' + t('co.d.done', CO.heroName(d.by), t('q.' + d.q + '.name')));
 }
 CO.hooks.deed = d => { if (!G.guest) net.send({ t: 'cd', d }); };
@@ -460,6 +498,7 @@ function stepFolk(o, dt, named) {
   if (named) { o.it.x = o.x; o.it.z = o.z; if (o.label) { o.label.position.x = o.x; o.label.position.z = o.z; } if (o.marker) { o.marker.position.x = o.x; o.marker.position.z = o.z; } }
 }
 function updateViews(dt) {
+  SE.tick(G.now); tow(G.me, G.me.model); for (const o of G.others.values()) tow(o, o.model);
   if (G.me.pet) { const p = G.me.pet, me = G.me, tx = me.x - Math.sin(me.ry) * 1.3 + Math.cos(me.ry) * .8, tz = me.z - Math.cos(me.ry) * 1.3 - Math.sin(me.ry) * .8, d = dist(p.position.x, p.position.z, tx, tz), mv = d > .5;
     if (d > 14) p.position.set(tx, 0, tz); else if (mv) { const k = Math.min(1, dt * (2 + d * 1.5)); p.position.x += (tx - p.position.x) * k; p.position.z += (tz - p.position.z) * k; p.rotation.y = angLerp(p.rotation.y, Math.atan2(tx - p.position.x, tz - p.position.z), Math.min(1, dt * 8)); }
     p.position.y = height(p.position.x, p.position.z); p.userData.anim(dt, { moving: mv, dead: false }); }
@@ -471,8 +510,9 @@ function updateViews(dt) {
     const k = Math.min(1, dt * 10); if (o.fresh) { o.x = o.nx; o.z = o.nz; o.fresh = false; }
     o.x = lerp(o.x, o.nx, k); o.z = lerp(o.z, o.nz, k); o.ry = angLerp(o.ry, o.nry, k); o.y = height(o.x, o.z);
     o.model.position.set(o.x, Math.max(o.y, -.5), o.z); o.model.rotation.y = o.ry; o.model.userData.anim(dt, { moving: o.moving, dead: o.down });
-    o.label.position.set(o.x, o.y + 2.25, o.z);
+    { const k = clamp(Math.hypot(G.camera.position.x - o.x, G.camera.position.z - o.z), 3.5, 30) * .045; o.label.scale.set(o.label.userData.asp * k, k, 1); o.label.position.set(o.x, o.y + 2.2 + k * .5, o.z); } bubble(o);
   }
+  bubble(G.me);
   for (const id in G.npcs) { const o = G.npcs[id]; if (o.model) stepFolk(o, dt, true); }
   for (const o of G.folk) stepFolk(o, dt, false);
   for (const id in G.npcs) { // keep name plates and quest markers a readable size at any distance
@@ -499,6 +539,7 @@ function slowTick(dt) {
   if (best !== G.near) { G.near = best; G.ui.prompt(best ? best.label() : null); }
   // party auras: one per class present within 30 m (own aura can be stronger through talents)
   { const a = { [me.c.cls]: 1 + me.st.aura }; for (const o of G.others.values()) if (!o.down && dist(me.x, me.z, o.x, o.z) < 30 && !a[o.cls]) a[o.cls] = 1; const sig = Object.keys(a).sort().join(); me.aura = a; if (sig !== me.auraSig) { me.auraSig = sig; G.ui.refresh(); } }
+  if (SE.WINTER) { const c = me.c; if (c.quests.w1 && SE.tree()) { credit('use', 'fir'); credit('use', 'stand'); } if (c.quests.w2 && SE.lit()) credit('use', 'star'); SE.refresh(); }
   if (ST.rumourNear()) G.ui.toast('👂 ' + t('rum.near'), 'gold');
   const r = me.inside ? regionAt(me.inside.ox, me.inside.oz) : regionAt(me.x, me.z); if (r !== lastRegion) { lastRegion = r; G.region = r; G.ui.region(r); }
 }
@@ -589,22 +630,22 @@ function tickEvent() {
 function evDone() { if (dist(G.me.x, G.me.z, DEFEND.x, DEFEND.z) < 90) credit('event', 'defend'); G.ui.banner(t('ev.done')); sfx('complete'); after(4, () => { if (G.ev && G.ev.s === 'done') { G.ev = null; G.ui.event(null); } }); }
 
 // ================= multiplayer protocol =================
-const myInfo = () => { const c = G.me.c; return { id: c.id, name: c.name, cls: c.cls, color: c.color, lvl: c.lvl, g: gearSig(c) }; };
+const myInfo = () => { const c = G.me.c; return { id: c.id, name: c.name, cls: c.cls, color: c.color, lvl: c.lvl, g: gearSig(c), carry: G.me.carry ? 1 : 0 }; };
 export const gearSig = c => SLOTS.map(k => c.equip[k] ? c.equip[k].rar + 1 : 0).join('');
 function addOther(p) {
-  let o = G.others.get(p.id); if (o) { if (p.g && o.g !== p.g) { o.g = p.g; G.ui.refresh(); } if (o.lvl !== p.lvl) { o.lvl = p.lvl; G.scene.remove(o.label); o.label = MD.makeLabel(p.name + '  ' + p.lvl, '#9fe8ff', 26); G.scene.add(o.label); } return; }
+  let o = G.others.get(p.id); if (o) { o.carry = !!p.carry; if (p.g && o.g !== p.g) { o.g = p.g; G.ui.refresh(); } if (o.lvl !== p.lvl) { o.lvl = p.lvl; G.scene.remove(o.label); o.label = MD.makePlate(p.name, p.lvl, p.color); G.scene.add(o.label); } return; }
   o = { ...p, x: 0, z: 0, y: 0, ry: 0, nx: 0, nz: 7, nry: 0, hp: 1, mhp: 1, down: false, moving: false, seq: 0, fresh: true };
-  o.model = MD.makeHumanoid({ look: p.cls, color: p.color }); o.label = MD.makeLabel(p.name + '  ' + p.lvl, '#9fe8ff', 26); G.scene.add(o.model, o.label); G.others.set(p.id, o);
+  o.model = MD.makeHumanoid({ look: p.cls, color: p.color }); o.label = MD.makePlate(p.name, p.lvl, p.color); G.scene.add(o.model, o.label); G.others.set(p.id, o);
 }
-function removeOther(id) { const o = G.others.get(id); if (!o) return; if (G.trade && G.trade.id === id) { G.trade = null; G.ui.trade(); } G.scene.remove(o.model, o.label); G.others.delete(id); }
+function removeOther(id) { const o = G.others.get(id); if (!o) return; if (o.bub) G.scene.remove(o.bub); if (G.trade && G.trade.id === id) { G.trade = null; G.ui.trade(); } G.scene.remove(o.model, o.label); G.others.delete(id); }
 function clearOthers() { for (const id of [...G.others.keys()]) removeOther(id); }
-const roster = () => [myInfo(), ...[...G.others.values()].map(o => ({ id: o.id, name: o.name, cls: o.cls, color: o.color, lvl: o.lvl, g: o.g }))];
+const roster = () => [myInfo(), ...[...G.others.values()].map(o => ({ id: o.id, name: o.name, cls: o.cls, color: o.color, lvl: o.lvl, g: o.g, carry: o.carry ? 1 : 0 }))];
 function setP(o, d) { o.nx = d[1]; o.nz = d[2]; o.nry = d[3]; o.moving = !!d[4]; o.hp = d[5]; o.mhp = d[6]; o.down = !!d[7]; if (d[8] !== o.seq) { if (o.seq !== undefined && !o.fresh) o.model.userData.attack(d[9], .35); o.seq = d[8]; } }
 const meState = () => { const me = G.me; return [me.id, r2(me.x), r2(me.z), r2(me.ry), me.moving ? 1 : 0, Math.round(me.hp), me.st.hp, me.down ? 1 : 0, me.seq, me.kind]; };
 let netT = 0, lastLvl = 0, codeTries = 0;
 function netTick(dt) {
   netT += dt; if (netT < .1) return; netT = 0; const me = G.me;
-  { const sg = me.c.lvl + gearSig(me.c); if (sg !== lastLvl) { lastLvl = sg; if (net.isHost) net.send({ t: 'roster', l: roster() }); else net.send({ t: 'info', p: myInfo() }); } }
+  { const sg = me.c.lvl + gearSig(me.c) + (me.carry ? 'c' : ''); if (sg !== lastLvl) { lastLvl = sg; if (net.isHost) net.send({ t: 'roster', l: roster() }); else net.send({ t: 'info', p: myInfo() }); } }
   if (0) { if (net.isHost) net.send({ t: 'roster', l: roster() }); else net.send({ t: 'info', p: myInfo() }); }
   if (net.isHost) {
     if (!net.conns.size) return;
@@ -633,6 +674,7 @@ export function initNet() {
       case 'info': addOther(m.p); net.send({ t: 'roster', l: roster() }); break;
       case 'hit': { const e = G.enemies.get(m.id); if (e) applyDamage(e, m.d, conn.pid, m.e); break; }
       case 'evs': startDefend(); break;
+      case 'amb': ambush(conn.pid); break;
       // ---- client side ----
       case 'w': G.hour = m.h; G.hostFlags = m.f || {}; refreshLanterns(true); G.ev = m.ev ? { w: m.ev.w, n: m.ev.n, s: m.ev.s, alive: m.ev.a } : null; G.ui.event(G.ev); break;
       case 'sp': if (!net.isHost) applySpawn(m.l); break;
@@ -654,6 +696,7 @@ export function initNet() {
       case 'ch': if (!G.guest) CO.addCard(m.id, m.h); if (net.isHost) net.send(m, conn); break;
       // ---- both ----
       case 'fx': playFx(m.m); if (net.isHost) net.send(m, conn); break;
+      case 'chat': if (net.isHost) { m.from = conn.pid; net.send(m, conn); } showChat(m); break;
       case 'tr': if (net.isHost) { m.from = conn.pid; if (m.to !== me.id) { net.sendTo(m.to, m); break; } } onTrade(m); break;
     }
   };
@@ -681,7 +724,7 @@ export function joinWorld(code, cb) {
 
 export function shutdown() {
   clearEnemies(); clearOthers(); for (const p of G.projs) G.scene.remove(p.m); G.projs.length = 0; G.timers.length = 0;
-  if (G.me) { G.scene.remove(G.me.model); if (G.me.pet) G.scene.remove(G.me.pet); } G.me = null; G.near = null; G.ev = null; G.hostFlags = {}; G.trade = null;
+  if (G.me) { G.scene.remove(G.me.model); if (G.me.pet) G.scene.remove(G.me.pet); if (G.me.bub) G.scene.remove(G.me.bub); } G.me = null; G.near = null; G.ev = null; G.hostFlags = {}; G.trade = null;
   outdoors(); G.tRing.visible = G.arrow.visible = G.beacon.visible = false; G.ui.prompt(null); G.ui.event(null); G.ui.down(false); refreshLanterns(true);
 }
 

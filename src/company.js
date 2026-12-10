@@ -49,6 +49,7 @@ export const hasStory = () => S.co.deeds.length > 0;
 
 // ---- reading the chronicle ----
 export const choice = x => index().x[x] || null;
+export const countX = p => Object.keys(index().x).filter(k => k.startsWith(p)).length;
 export const how = q => { const d = index().x['q:' + q]; return d ? d.h : null; };
 export const lit = id => !!index().lit[id];
 export const doneBy = q => index().done[q] || [];

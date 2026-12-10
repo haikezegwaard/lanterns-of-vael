@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { G } from './state.js';
 import { CLASSES, SKILLS, ATTRS, ATTR_ICON, ORIGINS, AURAS, MARKS, TREES, TREE_NEED, START_PTS, QUESTS, NPCS, LANTERNS, LORE, RAR, SLOTS, SLOT_ICON, BAG, MAT_ICON, MAX_LVL, xpFor, itemStat, itemValue, reinforceCost, POTION_PRICE, ENEMIES } from './data.js';
 import { t, lang, setLang } from './i18n.js';
-import { sfx, initAudio, setAudio } from './audio.js';
+import { sfx, initAudio, setAudio, speak } from './audio.js';
 import { net } from './net.js';
 import { makeMapCanvas } from './world.js';
 import * as R from './rpg.js';
@@ -11,6 +11,7 @@ import * as GM from './game.js';
 import { ICONS } from './icons.js';
 import * as CO from './company.js';
 import * as ST from './story.js';
+import * as SE from './season.js';
 import { VIRTUES, LIKES } from './data.js';
 
 function h(tag, props, ...kids) {
@@ -57,9 +58,9 @@ export function initUI() {
       h('div', { id: 'mmwrap' }, h('canvas', { id: 'mm', width: 150, height: 150, onclick: () => open('map') }), h('div', { id: 'mmname' }), h('div', { id: 'clock' })),
       h('div', { id: 'menu' }), h('div', { id: 'tracker' }), h('div', { id: 'xp' }, h('i')), h('div', { id: 'actions' }),
       h('button', { id: 'prompt', class: 'hidden', onclick: () => GM.interact() }), h('div', { id: 'event', class: 'hidden' }),
-      h('div', { id: 'joining', class: 'hidden' }), h('div', { id: 'down', class: 'hidden' }), h('div', { id: 'joy', class: 'hidden' }, h('i'))),
+      h('div', { id: 'joining', class: 'hidden' }), h('div', { id: 'chatlog' }), h('div', { id: 'down', class: 'hidden' }), h('div', { id: 'joy', class: 'hidden' }, h('i'))),
     h('div', { id: 'fade' }), h('div', { id: 'toasts' }), h('div', { id: 'banner' }), h('div', { id: 'panel', class: 'hidden' }), h('div', { id: 'title', class: 'hidden' }));
-  Object.assign(G.ui, { toast, banner, num, flash, dialog: id => open('dialog', { npc: id }), travel: id => open('travel', id), lore: i => open('lore', i), down, prompt, region, event, refresh, trade: showTrade, fade, choice: (q, cb) => open('choice', { q, cb }), confirm: (text, yes, no, cb) => open('confirm', { text, yes, no, cb }), shop: id => { shopTab = 'buy'; open('shop', id); } });
+  Object.assign(G.ui, { toast, banner, num, flash, dialog: id => open('dialog', { npc: id }), travel: id => open('travel', id), lore: i => open('lore', i), down, prompt, region, event, refresh, trade: showTrade, chat: chatLine, fade, choice: (q, cb) => open('choice', { q, cb }), confirm: (text, yes, no, cb) => open('confirm', { text, yes, no, cb }), shop: id => { shopTab = 'buy'; open('shop', id); } });
 }
 
 // ============ title ============
@@ -86,7 +87,7 @@ export function showTitle() {
       h('div', { class: 'mkc' },
         h('h3', null, t('new.attr') + ' ', h('em', { class: left ? 'pts on' : 'pts' }, t('attr.left', left))),
         h('div', { class: 'attrs' }, ATTRS.map(k => h('div', { class: 'attr' + (C.main === k ? ' main' : '') }, ic(ATTR_ICON[k]), h('div', null, h('span', null, t('attr.' + k)), h('small', null, t('attr.' + k + '.d'))),
-          h('button', { class: 'pm', disabled: D.attr[k] ? null : '', onclick: () => { D.attr[k]--; sfx('click'); re(); } }, '−'), h('b', null, val(k)), h('button', { class: 'pm', disabled: left ? null : '', onclick: () => { D.attr[k] = (D.attr[k] || 0) + 1; sfx('click'); re(); } }, '+')))),
+          h('button', { class: 'pmb', disabled: D.attr[k] ? null : '', onclick: () => { D.attr[k]--; sfx('click'); re(); } }, '−'), h('b', null, val(k)), h('button', { class: 'pmb', disabled: left ? null : '', onclick: () => { D.attr[k] = (D.attr[k] || 0) + 1; sfx('click'); re(); } }, '+')))),
         h('div', { class: 'row' }, btn(t('attr.rec'), () => { D.attr = R.recAttr(D.cls, START_PTS); re(); }), h('small', { class: 'hint' }, t('attr.hint'))),
         h('h3', null, t('new.look')),
         h('div', { class: 'row' }, COLORS.map(c => h('button', { class: 'sw' + (D.color === c ? ' on' : ''), style: 'background:' + hex(c), onclick: () => { D.color = c; re(); } }))),
@@ -115,7 +116,7 @@ export function showHud() {
   pf.append(h('div', { class: 'port', style: '--pc:' + hex(c.color), onclick: () => open('hero') }, h('canvas', { id: 'pface', class: 'face none' }), ic(C.ic, 'fb'), h('em', { id: 'plvl' })),
     h('div', { class: 'bars' }, h('div', { class: 'nm' }, c.name), h('div', { class: 'bar hp' }, h('i', { id: 'hpb' }), h('span', { id: 'hpt' })), h('div', { class: 'bar en' }, h('i', { id: 'enb' })), h('div', { id: 'auras' })));
   const m = $('menu'); m.innerHTML = '';
-  for (const [icn, p, key] of [['knapsack', 'bag', 'I'], ['scroll-unfurled', 'quests', 'L'], ['rank-3', 'hero', 'C'], ['three-friends', 'social', 'P'], ['cog', 'settings', '']]) m.append(h('button', { class: 'mb', id: 'mb-' + p, title: t('p.' + p) + (key ? ' (' + key + ')' : ''), onclick: () => { sfx('click'); open(p); } }, ic(icn), h('em')));
+  for (const [icn, p, key] of [['conversation', 'chat', 'T'], ['knapsack', 'bag', 'I'], ['scroll-unfurled', 'quests', 'L'], ['rank-3', 'hero', 'C'], ['three-friends', 'social', 'P'], ['cog', 'settings', '']]) m.append(h('button', { class: 'mb', id: 'mb-' + p, title: t('p.' + p) + (key ? ' (' + key + ')' : ''), onclick: () => { sfx('click'); open(p); } }, ic(icn), h('em')));
   const a = $('actions'); a.innerHTML = ''; a.className = 'c-' + c.cls + ' n' + C.skills.length;
   const hold = (el, on, off) => { el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); initAudio(); on(); }); if (off) for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(ev, off); };
   const ab = h('button', { class: 'ab atk' }, ic(C.wep), !touch && h('kbd', null, '␣')); hold(ab, () => { G.input.btn = true; }, () => { G.input.btn = false; }); a.append(ab);
@@ -128,7 +129,7 @@ export function refresh() {
   if (!G.me) return; const c = G.me.c;
   $('plvl').textContent = c.lvl; $('potn').textContent = c.potions;
   const tp = R.talentPoints(c) + R.attrPoints(c); $('mb-hero').lastChild.textContent = tp > 0 ? tp : '';
-  const au = $('auras'); au.innerHTML = ''; for (const k in G.me.aura) { const e = ic(AURAS[k].ic); e.style.color = AURAS[k].c; e.title = t('cls.' + k) + ': ' + t('aura.' + k); au.append(e); } $('mb-social').lastChild.textContent = G.others.size ? G.others.size + 1 : '';
+  const au = $('auras'); au.innerHTML = ''; for (const k in G.me.aura) { const e = ic(AURAS[k].ic); e.style.color = AURAS[k].c; e.title = t('cls.' + k) + ': ' + t('aura.' + k); au.append(e); } $('mb-social').lastChild.textContent = G.others.size ? G.others.size + 1 : ''; $('mb-chat').style.display = G.others.size ? '' : 'none';
   $('mb-quests').lastChild.textContent = Object.keys(c.quests).some(R.isReady) ? '✓' : '';
   CLASSES[c.cls].skills.forEach((k, i) => $('sk' + i).classList.toggle('locked', c.lvl < SKILLS[k].lvl));
   // tracker
@@ -141,7 +142,7 @@ export function refresh() {
   }
   // party
   const pa = $('party'); pa.innerHTML = '';
-  for (const o of G.others.values()) pa.append(h('div', { class: 'pm', 'data-id': o.id }, h('b', { style: 'background:' + hex(o.color) }, ic(CLASSES[o.cls].ic)), h('div', null, h('span', null, o.name + ' · ' + o.lvl), h('div', { class: 'bar hp' }, h('i')))));
+  for (const o of G.others.values()) pa.append(h('div', { class: 'pm', 'data-id': o.id }, h('b', { style: '--pc:' + hex(o.color) }, face(o.model), ic(CLASSES[o.cls].ic, 'fb'), h('em', null, o.lvl)), h('div', null, h('span', null, o.name), h('div', { class: 'bar hp' }, h('i')))));
   if (panel && !['dialog', 'lore', 'map'].includes(panel)) render();
 }
 let mmT = 0, lastTf = null, lastMk = 0, portT = 0;
@@ -184,6 +185,13 @@ function num(x, y, z, text, cls) {
   vp.set(x, y, z).project(G.camera); if (vp.z > 1) return;
   const e = h('div', { class: 'num ' + cls, style: `left:${(vp.x * .5 + .5) * innerWidth + (Math.random() - .5) * 30}px;top:${(-vp.y * .5 + .5) * innerHeight}px` }, text); $('nums').append(e); setTimeout(() => e.remove(), 900);
 }
+// a line of chat: shown for a while under the party frames, and kept for the chat window
+const chatHist = [];
+function chatLine(name, text, mine, color) {
+  chatHist.push({ name, text, mine, color }); if (chatHist.length > 30) chatHist.shift(); sfx('click');
+  const L = $('chatlog'), e = h('div', { class: 'cl' + (mine ? ' me' : '') }, h('b', { style: 'color:' + hex(color || 0xffffff) }, name + ': '), text); L.append(e); while (L.children.length > 4) L.firstChild.remove(); setTimeout(() => e.remove(), 9000);
+  if (panel === 'chat') render();
+}
 // a quick dip to black around a change of place (going through a door)
 function fade(fn) { const f = $('fade'); f.classList.add('on'); setTimeout(() => { fn(); setTimeout(() => f.classList.remove('on'), 140); }, 190); }
 function flash() { const f = $('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
@@ -216,7 +224,7 @@ function dialogSub(b, a, npc, back) {
   const c = G.me.c, say = text => open('dialog', { npc, hi: a.hi, v: 'say', text }), backBtn = btn(t('back'), back, 'ghost');
   if (a.v === 'say') b.append(h('p', { class: 'say' }, a.text), h('div', { class: 'row' }, backBtn));
   else if (a.v === 'talk') {
-    const p = a.part; b.append(h('p', { class: 'say' }, p.text));
+    const p = a.part; b.append(h('p', { class: 'say' }, p.text)); if (!a.spoke) { a.spoke = 1; speak(npc, 9); }
     if (p.ask) b.append(h('div', { class: 'opts' }, p.ask.map(([w, label]) => h('button', { class: 'opt way', onclick: () => { sfx('click'); say(ST.heard(npc, p, w)); } }, h('b', { style: 'color:' + VIRTUES[w].c }, ic(VIRTUES[w].ic)), h('span', null, label), h('em', null, t('vir.' + w))))));
     else { ST.heard(npc, p); b.append(h('div', { class: 'row' }, backBtn)); }
   } else if (a.v === 'gift') {
@@ -230,7 +238,7 @@ function dialogSub(b, a, npc, back) {
       h('small', { class: 'hint' }, t('ch.co')), h('div', { class: 'row' }, btn(t('rk.wait'), back, 'ghost')));
   }
 }
-const deedText = d => { const who = CO.names(d.w && d.w.length ? d.w : [d.by], null); return d.k === 'done' ? t('co.d.done', who, QUESTS[d.q] ? t('q.' + d.q + '.name') : d.q) : d.k === 'lit' ? t('co.d.lit', who, t('lan.' + d.l)) : d.x === 'verdict' ? t('co.d.verdict', who, t('npc.' + d.who)) : t('co.d.q', who, t('ch.' + d.x.slice(2) + '.' + d.h)); };
+const deedText = d => { const who = CO.names(d.w && d.w.length ? d.w : [d.by], null); return d.k === 'ws' ? who + ' ' + t('ws.d.' + d.h) : d.k === 'done' ? t('co.d.done', who, QUESTS[d.q] ? t('q.' + d.q + '.name') : d.q) : d.k === 'lit' ? t('co.d.lit', who, t('lan.' + d.l)) : d.x === 'verdict' ? t('co.d.verdict', who, t('npc.' + d.who)) : t('co.d.q', who, t('ch.' + d.x.slice(2) + '.' + d.h)); };
 const virRow = v => h('div', { class: 'virs' }, Object.keys(VIRTUES).map(k => h('span', { style: 'color:' + VIRTUES[k].c, title: t('vir.' + k) }, ic(VIRTUES[k].ic), ' ' + t('vir.' + k) + ' ', h('b', null, (v || {})[k] || 0))));
 const VIEWS = {
   // a decision inside a main quest, taken once for the whole Company
@@ -240,6 +248,13 @@ const VIEWS = {
     b.append(title(t('ch.' + q + '.t')), h('p', { class: 'say' }, t('ch.' + q, c.name)), h('div', { class: 'opts' }, ST.options(q).map(o => h('button', { class: 'opt way' + (o.ok ? '' : ' off'), onclick: () => { if (!o.ok) { sfx('deny'); return; } const out = ST.decide(q, o.k); if (out == null) { toast(t('ch.taken')); done(); return; } a.out = out; render(); } },
       h('b', { style: 'color:' + VIRTUES[o.k].c }, ic(VIRTUES[o.k].ic)), h('span', null, t('ch.' + q + '.' + o.k)), h('em', null, o.ok ? t('vir.' + o.k) : t('ch.need', t('vir.' + o.k), o.need))))),
       h('small', { class: 'hint' }, t('ch.co') + (G.others.size ? ' ' + t('ch.with', CO.names(CO.present(), c.id)) : '')), h('div', { class: 'row' }, btn(t('ch.later'), closePanel, 'ghost')));
+  },
+  chat(b) {
+    const send = () => { const i = $('chatin'); if (i && i.value.trim()) { GM.chat(null, i.value); i.value = ''; i.focus(); } };
+    b.append(title(t('chat.title')), h('div', { class: 'phrases' }, GM.PHRASES.map(q => h('button', { class: 'chip', onclick: () => { GM.chat(q); closePanel(); } }, t('chat.' + q)))),
+      h('div', { class: 'row chatrow' }, h('input', { id: 'chatin', maxlength: 80, placeholder: t('chat.type'), autocomplete: 'off', onkeydown: e => { e.stopPropagation(); if (e.key === 'Enter') send(); else if (e.key === 'Escape') closePanel(); } }), btn(t('chat.send'), send, 'gold')),
+      h('div', { class: 'chathist' }, chatHist.length ? chatHist.slice(-12).map(m => h('div', { class: 'cl' + (m.mine ? ' me' : '') }, h('b', { style: 'color:' + hex(m.color || 0xffffff) }, m.name + ': '), m.text)) : h('small', { class: 'hint' }, t(G.others.size ? 'chat.empty' : 'chat.alone'))));
+    if (!touch) setTimeout(() => { const i = $('chatin'); if (i) i.focus(); }, 30);
   },
   confirm(b, a) { b.append(h('p', { class: 'say' }, a.text), h('div', { class: 'row' }, btn(a.no, () => { closePanel(); a.cb(false); }, 'ghost'), btn(a.yes, () => { closePanel(); a.cb(true); }, 'gold big'))); },
   bag(b) {
@@ -343,7 +358,7 @@ const VIEWS = {
       else b.append(h('p', { class: 'say' }, t('q.wait')), objs(id), h('div', { class: 'row' }, back));
       return;
     }
-    a.hi = a.hi || ST.greeting(npc); b.append(h('p', { class: 'say' }, a.hi));
+    if (!a.hi) { a.hi = ST.greeting(npc); speak(npc); } b.append(h('p', { class: 'say' }, a.hi));
     const opts = h('div', { class: 'opts' });
     for (const { id, st } of R.npcQuests(npc)) opts.append(h('button', { class: 'opt ' + st, onclick: () => { sfx('click'); open('dialog', { npc, q: id }); } }, h('b', null, st === 'ready' || st === 'told' ? '?' : st === 'avail' ? '!' : '…'), (st === 'told' ? t('q.told') + ': ' : '') + (QUESTS[id].coop ? '👥 ' : '') + t('q.' + id + '.name'), h('em', null, t('lvl') + ' ' + QUESTS[id].lvl)));
     if (npc === 'roos' && c.quests.c1 && !R.isReady('c1') && !(G.ev && G.ev.s === 'run')) opts.append(h('button', { class: 'opt gold', onclick: () => { GM.startDefend(); closePanel(); } }, h('b', null, '📯'), t('ev.start')));
@@ -354,6 +369,7 @@ const VIEWS = {
       opts.append(h('button', { class: 'opt', onclick: () => { sfx('click'); open('dialog', { npc, hi: a.hi, v: 'say', text: ST.rumour(npc) || t('dlg.nonews') }); } }, h('b', null, ic('scroll-unfurled')), t('dlg.news')));
       opts.append(h('button', { class: 'opt', onclick: () => { sfx('click'); open('dialog', { npc, hi: a.hi, v: 'gift' }); } }, h('b', null, ic('heart-plus')), t('dlg.gift')));
     }
+    if (SE.WINTER && SE.GIVERS.includes(npc) && SE.tree() && !SE.gave(npc)) opts.append(h('button', { class: 'opt gold', onclick: () => { SE.addOrn(npc); R.addTrust(npc, 1); sfx('ready'); open('dialog', { npc, hi: a.hi, v: 'say', text: t('ws.give', t('npc.' + npc), t('ws.item.' + npc)) + ' (' + SE.count() + '/' + SE.NEED + ')' }); } }, h('b', null, '🎄'), t('ws.ask')));
     if (N.shop) opts.append(h('button', { class: 'opt', onclick: () => { sfx('click'); shopTab = 'buy'; open('shop', npc); } }, h('b', null, ic('shiny-purse')), t('shop.open')));
     if (npc === 'hilde') opts.append(h('button', { class: 'opt', onclick: () => { sfx('heal'); G.me.hp = G.me.st.hp; G.me.en = G.me.st.en; toast(t('inn.rested'), 'gold'); closePanel(); } }, h('b', null, ic('small-fire')), t('inn.rest')));
     if (npc === 'bram' && c.flags.forge) opts.append(h('button', { class: 'opt', onclick: () => { sfx('click'); shopTab = 'forge'; open('shop', npc); } }, h('b', null, ic('anvil')), t('shop.forge')));

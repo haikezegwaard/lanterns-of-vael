@@ -190,6 +190,9 @@ export const QUESTS = {
   s5: { type: 'side', giver: 'bram', lvl: 2, req: ['m1'], obj: [{ t: 'item', i: 'ore', n: 5, at: [-22, 70] }], rw: { xp: 300, gold: 50, flag: 'forge' } },
   s6: { type: 'side', giver: 'joris', lvl: 2, obj: [{ t: 'kill', e: 'boar', n: 5, at: [-50, 60] }], rw: { xp: 180, gold: 20 } },
   s7: { type: 'side', giver: 'tobias', lvl: 1, obj: [{ t: 'lore', n: 8 }], rw: { xp: 800, gold: 100, item: ['trinket', 3, 'tome'] } },
+  // Midwinter (December and January): fetch the fir together, then decorate it and the village
+  w1: { type: 'coop', coop: true, season: 'winter', giver: 'fenna', lvl: 1, obj: [{ t: 'use', o: 'fir', at: [-84, -34] }, { t: 'use', o: 'stand', last: true, at: [5.6, -4.6] }], rw: { xp: 260, gold: 30, potions: 2 } },
+  w2: { type: 'coop', coop: true, season: 'winter', giver: 'fenna', lvl: 1, req: ['w1'], obj: [{ t: 'orn', n: 12, at: [5.6, -4.6] }, { t: 'use', o: 'star', last: true, at: [5.6, -4.6] }], rw: { xp: 700, gold: 120, item: ['trinket', 3, 'wstar'] } },
   c1: { type: 'coop', coop: true, repeat: true, giver: 'roos', lvl: 2, obj: [{ t: 'event', ev: 'defend', n: 1, at: [25, 2] }], rw: { xpL: 45, gold: 40 } },
   c2: { type: 'coop', coop: true, giver: 'roos', lvl: 7, req: ['m2'], obj: [{ t: 'kill', e: 'marshmother', n: 1, at: [100, 76] }], rw: { xp: 900, gold: 120, item: ['head', 2] } },
   b1: { type: 'bounty', repeat: true, giver: 'board', lvl: 1, obj: [{ t: 'kill', e: 'gloomling', n: 8, at: [22, 52] }], rw: { xpL: 28, gold: 15 } },

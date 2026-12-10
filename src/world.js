@@ -561,6 +561,7 @@ export class World {
     const mu = this.moteU, pxs = this.px || 1; mu.cam.value.copy(cam);
     if (gloom > .3) { mu.color.value.setHex(0xa070ff); mu.opacity.value = .55 * gloom; mu.size.value = 70 * pxs; }
     else if (night > .5) { mu.color.value.setHex(0xd6ff6a); mu.opacity.value = .95 * night; mu.size.value = 85 * pxs; }
+    else if (this.winter) { mu.color.value.setHex(0xffffff); mu.opacity.value = .7; mu.size.value = 46 * pxs; } // Midwinter: drifting snowflakes by day
     else { mu.color.value.setHex(0xfff4d0); mu.opacity.value = .2; mu.size.value = 40 * pxs; }
     this.updateGrass(px, pz);
   }

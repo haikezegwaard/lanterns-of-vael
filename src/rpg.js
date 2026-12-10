@@ -3,6 +3,7 @@ import { G } from './state.js';
 import { CLASSES, SKILLS, QUESTS, NPCS, MAX_LVL, ATTRS, START_PTS, LVL_PTS, ORIGINS, TREES, TREE_NEED, xpFor, eXp, makeItem, itemStat, itemValue, reinforceCost, SLOTS, ARMOR, BAG, POTION_PRICE } from './data.js';
 import { t } from './i18n.js';
 import * as CO from './company.js';
+import * as SE from './season.js';
 import { HEARTS, LIKES, LANTERNS } from './data.js';
 import { sfx } from './audio.js';
 import * as FX from './fx.js';
@@ -129,6 +130,7 @@ export function rewardKill(e) {
 // ---- quests ----
 export function qStatus(id) {
   const c = G.me.c, q = QUESTS[id];
+  if (q.season && !SE.WINTER) return 'locked'; // seasonal quests exist only in their season
   if (q.type === 'main' && !c.done[id] && CO.doneBy(id).length) return 'told'; // the Company already did this without me: the giver tells the tale
   if (c.quests[id]) return isReady(id) ? 'ready' : 'active';
   if (c.done[id] && !q.repeat) return 'done';
@@ -136,7 +138,7 @@ export function qStatus(id) {
   if (q.type === 'bounty' && c.lvl < q.lvl) return 'locked';
   return 'avail';
 }
-export function objCount(id, i) { const c = G.me.c, o = QUESTS[id].obj[i]; if (o.t === 'item') return c.mats[o.i] || 0; if (o.t === 'lore') return c.lore.length; return c.quests[id] ? c.quests[id].p[i] : 0; }
+export function objCount(id, i) { const c = G.me.c, o = QUESTS[id].obj[i]; if (o.t === 'item') return c.mats[o.i] || 0; if (o.t === 'lore') return c.lore.length; if (o.t === 'orn') return SE.count(); return c.quests[id] ? c.quests[id].p[i] : 0; }
 export const objDone = (id, i) => objCount(id, i) >= (QUESTS[id].obj[i].n || 1);
 export const isReady = id => QUESTS[id].obj.every((o, i) => objDone(id, i));
 export function objText(id, i) {
@@ -147,6 +149,7 @@ export function objText(id, i) {
     case 'item': return t('o.item', t('mat.' + o.i), p, n);
     case 'use': return t('o.use.' + o.o);
     case 'lore': return t('o.lore', p, n);
+    case 'orn': return t('o.orn', p, n);
     default: return t('o.ev.' + o.ev);
   }
 }
