@@ -1,7 +1,9 @@
 // Character, stats, inventory, loot, quests, saves. No rendering in here.
 import { G } from './state.js';
-import { CLASSES, SKILLS, QUESTS, NPCS, MAX_LVL, MAX_RANK, xpFor, eXp, makeItem, itemStat, itemValue, reinforceCost, SLOTS, ARMOR, BAG, POTION_PRICE } from './data.js';
+import { CLASSES, SKILLS, QUESTS, NPCS, MAX_LVL, ATTRS, START_PTS, LVL_PTS, ORIGINS, TREES, TREE_NEED, xpFor, eXp, makeItem, itemStat, itemValue, reinforceCost, SLOTS, ARMOR, BAG, POTION_PRICE } from './data.js';
 import { t } from './i18n.js';
+import * as CO from './company.js';
+import { HEARTS, LIKES, LANTERNS } from './data.js';
 import { sfx } from './audio.js';
 import * as FX from './fx.js';
 import { rand, pick, uid } from './util.js';
@@ -9,30 +11,60 @@ import { rand, pick, uid } from './util.js';
 export const DIFF = { easy: { taken: .5, dealt: 1.35 }, normal: { taken: 1, dealt: 1 }, hard: { taken: 1.6, dealt: .9 } };
 const KEY = 'vael.save.v1';
 export let store = { chars: [], set: { lang: null, quality: 'auto', sound: true, music: true, code: null, autoEquip: true } };
-export function loadStore() { try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.chars) { store = s; store.set = Object.assign({ quality: 'auto', sound: true, music: true, autoEquip: true }, s.set); store.chars.forEach(migrate); } } catch (e) { } return store; }
-// older saves had one 'armor' slot: that piece becomes the chest piece
+export function loadStore() { try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.chars) { store = s; store.set = Object.assign({ quality: 'auto', sound: true, music: true, autoEquip: true }, s.set); store.chars.forEach(migrate); } } catch (e) { } CO.bind(store, saveStore); return store; }
+// talent id -> { cls, path, i, ic, max, eff }
+export const TAL = {}; for (const cls in TREES) for (const path in TREES[cls]) TREES[cls][path].forEach(([id, ic, max, eff], i) => { TAL[id] = { cls, path, i, ic, max, eff }; });
+// older saves: one 'armor' slot becomes the chest piece; the old flat talents are refunded and attribute points handed out
+// what a hero carries for the story: the three ways, trust per villager, what they have been told
+function story(c) { c.vir = Object.assign({ brave: 0, kind: 0, clever: 0 }, c.vir); for (const k of ['trust', 'heard', 'talk', 'gift']) c[k] = c[k] || {}; c.rum = c.rum || []; c.clues = c.clues || []; return c; }
 function migrate(c) {
   const fix = it => { if (it && it.slot === 'armor') it.slot = 'chest'; return it; };
   if (c.equip.armor !== undefined) { c.equip.chest = c.equip.armor; delete c.equip.armor; }
   for (const k of SLOTS) c.equip[k] = fix(c.equip[k]) || null; c.inv.forEach(fix);
+  if (!c.attr) { c.attr = {}; c.auto = true; }
+  story(c);
+  if (Object.keys(c.talents || {}).some(k => !TAL[k] || TAL[k].cls !== c.cls)) c.talents = {};
+  if (c.auto) autoSpend(c);
 }
 export function saveStore() {
-  try { if (G.me) { const c = G.me.c; if (!G.me.down) { c.x = Math.round(G.me.x); c.z = Math.round(G.me.z); } c.hour = G.hour; } localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { }
+  try { if (G.me) { const c = G.me.c; if (!G.me.down) { const rm = G.me.inside; c.x = Math.round(rm ? rm.ox : G.me.x); c.z = Math.round(rm ? rm.oz : G.me.z); } c.hour = G.hour; } localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { }
 }
-export function newChar(name, cls, color, diff) {
-  const c = { id: uid(), name, cls, color, diff, lvl: 1, xp: 0, gold: 10, potions: 3, mats: {}, inv: [], equip: Object.fromEntries(SLOTS.map(k => [k, k === 'weapon' ? makeItem('weapon', 1, 0) : null])), quests: {}, done: {}, flags: {}, lore: [], chests: [], talents: {}, x: 0, z: 7, hour: 9 };
-  store.chars.push(c); saveStore(); return c;
+// o: { origin, attr: {str: n, ...} points placed at creation, auto: let the game place points on level-up }
+export function newChar(name, cls, color, diff, o = {}) {
+  const c = { id: uid(), name, cls, color, diff, lvl: 1, xp: 0, gold: 10, potions: 3, mats: {}, inv: [], equip: Object.fromEntries(SLOTS.map(k => [k, k === 'weapon' ? makeItem('weapon', 1, 0) : null])), quests: {}, done: {}, flags: {}, lore: [], chests: [], talents: {}, attr: { ...(o.attr || {}) }, origin: o.origin || null, auto: !!o.auto, x: 0, z: 7, hour: 9 };
+  if (c.auto) autoSpend(c);
+  story(c); store.chars.push(c); saveStore(); return c;
+}
+// ---- attributes ----
+export const attrOf = (c, k) => CLASSES[c.cls].attr[k] + (c.attr[k] || 0) + (c.origin && ORIGINS[c.origin].a === k ? 2 : 0);
+export const attrPoints = c => START_PTS + LVL_PTS * (c.lvl - 1) - ATTRS.reduce((a, k) => a + (c.attr[k] || 0), 0);
+export function spendAttr(k) { const c = G.me.c; if (attrPoints(c) < 1) return; c.attr[k] = (c.attr[k] || 0) + 1; refreshStats(); sfx('click'); changed(); }
+// the recommended spread: two points in the class's main attribute for every one in its second
+export function recAttr(cls, n, have = {}) { const [a, b] = CLASSES[cls].rec, out = { ...have }; for (let i = 0; i < n; i++) { const k = (out[a] || 0) <= 2 * (out[b] || 0) ? a : b; out[k] = (out[k] || 0) + 1; } return out; }
+// ---- talents ----
+export const pathPts = (c, path) => TREES[c.cls][path].reduce((a, n) => a + (c.talents[n[0]] || 0), 0);
+export const talentPoints = c => c.lvl - 1 - Object.values(c.talents).reduce((a, b) => a + b, 0);
+export function canLearn(c, id) { const T = TAL[id]; return T && T.cls === c.cls && talentPoints(c) > 0 && (c.talents[id] || 0) < T.max && pathPts(c, T.path) >= TREE_NEED[T.i]; }
+export function spendTalent(id) { const c = G.me.c; if (!canLearn(c, id)) return; c.talents[id] = (c.talents[id] || 0) + 1; refreshStats(); sfx('click'); changed(); }
+export function resetTalents() { G.me.c.talents = {}; refreshStats(); sfx('click'); changed(); }
+// "choose for me": attributes by the recommended spread, talents down the first path, then the second, then the third
+export function autoSpend(c) {
+  const n = attrPoints(c); if (n > 0) c.attr = recAttr(c.cls, n, c.attr);
+  for (let g = 0; g < 40 && talentPoints(c) > 0; g++) { let did = false; for (const path in TREES[c.cls]) { for (const [id] of TREES[c.cls][path]) if (canLearn(c, id)) { c.talents[id] = (c.talents[id] || 0) + 1; did = true; break; } if (did) break; } if (!did) break; }
 }
 export function calcStats(c) {
-  const C = CLASSES[c.cls], T = c.talents; let hp = C.hp + C.hpL * (c.lvl - 1), pow = C.pow + C.powL * (c.lvl - 1), arm = C.arm + c.lvl, crit = 5;
+  const C = CLASSES[c.cls], A = {}; for (const k of ATTRS) A[k] = attrOf(c, k);
+  const T = { hp: 0, pow: 0, crit: 0, critd: 0, spd: 0, cdr: 0, arm: 0, en: 0, heal: 0, leech: 0, aura: 0, combo: 0, frz: 0, rootd: 0, second: 0, multi: 0, ward: 0, echo: 0, revive: 0 };
+  for (const id in c.talents) { const tl = TAL[id]; if (tl) for (const k in tl.eff) T[k] = (T[k] || 0) + tl.eff[k] * c.talents[id]; }
+  let hp = C.hp + C.hpL * (c.lvl - 1), pow = C.pow + C.powL * (c.lvl - 1), arm = C.arm + c.lvl + A.str * .8, crit = 2 + A.agi * .6;
   for (const s of SLOTS) { const it = c.equip[s]; if (it) { hp += itemStat(it, 'hp'); pow += itemStat(it, 'pow'); arm += itemStat(it, 'arm'); crit += itemStat(it, 'crit'); } }
-  hp *= 1 + .08 * (T.tough || 0); pow *= 1 + .06 * (T.might || 0);
-  return { hp: Math.round(hp), pow, arm, crit, red: Math.min(.6, arm / (arm + 50 + c.lvl * 8)), spd: 7 * (1 + .03 * (T.swift || 0)), cdr: 1 - .04 * (T.swift || 0) };
+  hp *= (1 + .025 * A.vit) * (1 + T.hp) * (CO.how('m5') === 'kind' ? 1.05 : 1); pow *= (1 + .02 * A[C.main]) * (1 + T.pow); arm *= 1 + T.arm;
+  return { ...T, A, hp: Math.round(hp), pow, arm, crit: Math.round((crit + T.crit) * 10) / 10, critd: 1.8 + T.critd, red: Math.min(.6, arm / (arm + 50 + c.lvl * 8)),
+    spd: 7 * (1 + .004 * A.agi + T.spd + (c.origin === 'hunt' ? .05 : 0)), cdr: Math.max(.6, 1 - T.cdr), en: 100 + 2 * A.mag, enr: 10 * (1 + .012 * A.mag + T.en), regen: .06 * (1 + .02 * A.vit) };
 }
-export const rankMult = (c, k) => 1 + .2 * (c.talents[k] || 0);
-export const talentPoints = c => c.lvl - 1 - Object.values(c.talents).reduce((a, b) => a + b, 0);
-export function spendTalent(k) { const c = G.me.c; if (talentPoints(c) < 1 || (c.talents[k] || 0) >= MAX_RANK - (SKILLS[k] ? 1 : 0)) return; if (SKILLS[k] && c.lvl < SKILLS[k].lvl) return; c.talents[k] = (c.talents[k] || 0) + 1; refreshStats(); sfx('click'); changed(); }
-export function refreshStats() { const me = G.me; me.st = calcStats(me.c); me.hp = Math.min(me.hp, me.st.hp); }
+export const rankMult = (c, k) => 1 + (G.me && G.me.c === c ? G.me.st['sk_' + k] || 0 : 0);
+export const skillCd = k => SKILLS[k].cd * G.me.st.cdr * (1 - (G.me.st['cd_' + k] || 0));
+export function refreshStats() { const me = G.me; me.st = calcStats(me.c); me.hp = Math.min(me.hp, me.st.hp); me.en = Math.min(me.en, me.st.en); }
 function changed() { G.hooks?.changed?.(); }
 
 // ---- items ----
@@ -74,18 +106,18 @@ export function shopStock() {
 
 // ---- xp / loot ----
 export function gainXp(n) {
-  const c = G.me.c; if (c.lvl >= MAX_LVL) return; c.xp += n; let up = false;
+  const c = G.me.c; if (c.lvl >= MAX_LVL) return; c.xp += Math.round(n * (c.origin === 'book' ? 1.08 : 1)); let up = false;
   while (c.lvl < MAX_LVL && c.xp >= xpFor(c.lvl)) {
     c.xp -= xpFor(c.lvl); c.lvl++; up = true;
     for (const k of CLASSES[c.cls].skills) if (SKILLS[k].lvl === c.lvl) G.ui.toast('✨ ' + t('newskill', t('sk.' + k)), 'gold');
   }
   if (c.lvl >= MAX_LVL) c.xp = 0;
-  if (up) { refreshStats(); G.me.hp = G.me.st.hp; G.me.en = 100; FX.column(G.me.x, G.me.y, G.me.z, 0xffe08a, 50); sfx('levelup'); G.ui.banner(t('lvlup', c.lvl), t('talentpt')); saveStore(); }
+  if (up) { if (c.auto) autoSpend(c); refreshStats(); G.me.hp = G.me.st.hp; G.me.en = G.me.st.en; FX.column(G.me.x, G.me.y, G.me.z, 0xffe08a, 50); sfx('levelup'); G.ui.banner(t('lvlup', c.lvl), t(c.auto ? 'lvlauto' : 'talentpt')); saveStore(); }
   changed();
 }
 export function rewardKill(e) {
   const c = G.me.c, d = e.d; gainXp(Math.round(eXp(e.type, e.lvl) * (c.diff === 'hard' ? 1.15 : 1) * (e.temp ? .5 : 1)));
-  c.gold += Math.round((1 + e.lvl) * rand(.6, 1.4) * (d.boss ? 10 : 1) * (e.temp ? .3 : 1));
+  c.gold += Math.round((1 + e.lvl) * rand(.6, 1.4) * (d.boss ? 10 : 1) * (e.temp ? .3 : 1) * (c.origin === 'forge' ? 1.1 : 1));
   if (!e.temp) {
     if (d.boss) addItem(makeItem(pick(SLOTS), e.lvl, Math.random() < .2 ? 3 : 2));
     else { const r = Math.random(); if (r < .15) { const q = Math.random(); addItem(makeItem(pick(SLOTS), e.lvl, q < .6 ? 0 : q < .88 ? 1 : q < .98 ? 2 : 3)); } else if (r < .25) { c.potions++; G.ui.toast('🧪 +1 ' + t('potion')); } }
@@ -96,7 +128,9 @@ export function rewardKill(e) {
 
 // ---- quests ----
 export function qStatus(id) {
-  const c = G.me.c, q = QUESTS[id]; if (c.quests[id]) return isReady(id) ? 'ready' : 'active';
+  const c = G.me.c, q = QUESTS[id];
+  if (q.type === 'main' && !c.done[id] && CO.doneBy(id).length) return 'told'; // the Company already did this without me: the giver tells the tale
+  if (c.quests[id]) return isReady(id) ? 'ready' : 'active';
   if (c.done[id] && !q.repeat) return 'done';
   if (q.req && !q.req.every(r => c.done[r])) return 'locked';
   if (q.type === 'bounty' && c.lvl < q.lvl) return 'locked';
@@ -139,19 +173,53 @@ export function complete(id) {
   const c = G.me.c, q = QUESTS[id]; if (!c.quests[id] || !isReady(id)) return;
   for (const o of q.obj) if (o.t === 'item') c.mats[o.i] -= o.n;
   delete c.quests[id]; c.done[id] = (c.done[id] || 0) + 1; if (c.track === id) c.track = null;
+  if (!q.repeat) { CO.deed({ k: 'done', q: id }); if (q.giver !== 'board') addTrust(q.giver, 3, true); }
   const r = rewardOf(id); c.gold += r.gold; c.potions += r.potions; if (q.rw.flag) c.flags[q.rw.flag] = true;
   if (r.item) addItem(makeItem(r.item[0], Math.max(q.lvl, c.lvl), r.item[1], r.item[2]));
   G.ui.toast('🏆 ' + t('qdone', t('q.' + id + '.name')), 'gold'); sfx('complete'); FX.column(G.me.x, G.me.y, G.me.z, 0x9ad0ff, 30);
   gainXp(r.xp); changed(); saveStore();
 }
+// the Company finished a main quest while this hero was away: hear the tale, share in a part of the reward, and move on with the story
+export function tell(id) {
+  const c = G.me.c, q = QUESTS[id]; if (c.done[id]) return; delete c.quests[id]; c.done[id] = 1; if (c.track === id) c.track = null; if (q.rw.flag) c.flags[q.rw.flag] = true;
+  for (const o of q.obj) if (o.t === 'use' && LANTERNS[o.o]) c.flags['lit_' + o.o] = true;
+  sfx('complete'); gainXp(Math.round((q.rw.xp || 0) * .5)); changed(); saveStore();
+}
+// ---- the three ways, and trust ----
+export const hearts = (npc, c = G.me.c) => { const p = c.trust[npc] || 0; let n = 0; while (n < 5 && p >= HEARTS[n]) n++; return n; };
+export function addTrust(npc, pts, quiet) {
+  const c = G.me.c, was = hearts(npc); c.trust[npc] = Math.max(0, (c.trust[npc] || 0) + pts); const now = hearts(npc);
+  if (now > was && !quiet) { G.ui.toast('♥ ' + t('trust.up', t('npc.' + npc)), 'gold'); sfx('ready'); } else if (now > was) G.ui.toast('♥ ' + t('trust.up', t('npc.' + npc)), 'gold');
+  CO.card(c); changed();
+}
+export function addVirtue(k, n = 1) { const c = G.me.c; c.vir[k] = (c.vir[k] || 0) + n; G.ui.toast(t('vir.up', t('vir.' + k)), 'gold'); CO.card(c); changed(); }
+// a villager warms to the kind of hero they like
+export const likes = (npc, k) => (LIKES[npc] || [])[1] === k;
+// how strong the party is in one of the three ways: the best of the heroes who are present
+export function partyVirtue(k) { let v = G.me.c.vir[k] || 0; for (const o of G.others.values()) { const h = CO.hero(o.id); if (h && h.v && Math.hypot(o.x - G.me.x, o.z - G.me.z) < 45) v = Math.max(v, h.v[k] || 0); } return v; }
+// prices: friends pay less; a shop whose keeper was sent away, or wrongly accused, charges more
+export function priceMul(npc) { const v = CO.verdict(); let m = 1 - .04 * hearts(npc); if (v) { if (v.gone && v.culprit === npc) m += .25; if (!v.right && v.d.who === npc) m += .25; if (v.forgiven && v.culprit === npc) m -= .15; } return Math.max(.5, m); }
+// a hero steps into the world: what they already did before the Company kept a chronicle is written into it
+export function enterWorld(c) {
+  for (const id in LANTERNS) if (c.flags['lit_' + id] && !CO.lit(id)) CO.deed({ k: 'lit', l: id });
+  for (const id in c.done) if (QUESTS[id] && !QUESTS[id].repeat && !CO.doneBy(id).some(d => d.by === c.id)) CO.deed({ k: 'done', q: id });
+  CO.card(c);
+}
 // quests an NPC can offer / is involved in: [{id, st}]
-export function npcQuests(npc) { const out = []; for (const id in QUESTS) { if (QUESTS[id].giver !== npc) continue; const st = qStatus(id); if (st !== 'done' && st !== 'locked') out.push({ id, st }); } const ord = { ready: 0, avail: 1, active: 2 }; return out.sort((a, b) => ord[a.st] - ord[b.st]); }
-export function npcMarker(npc) { const q = npcQuests(npc); if (q.some(x => x.st === 'ready')) return '?'; if (q.some(x => x.st === 'avail')) return '!'; const c = G.me.c; for (const id in c.quests) if (QUESTS[id].obj.some((o, i) => o.t === 'talk' && o.npc === npc && !objDone(id, i))) return '?'; return q.length ? '.' : null; }
+export function npcQuests(npc) { const out = []; for (const id in QUESTS) { if (QUESTS[id].giver !== npc) continue; const st = qStatus(id); if (st !== 'done' && st !== 'locked') out.push({ id, st }); } const ord = { told: -1, ready: 0, avail: 1, active: 2 }; return out.sort((a, b) => ord[a.st] - ord[b.st]); }
+export function npcMarker(npc) { const q = npcQuests(npc); if (q.some(x => x.st === 'ready' || x.st === 'told')) return '?'; if (q.some(x => x.st === 'avail')) return '!'; const c = G.me.c; for (const id in c.quests) if (QUESTS[id].obj.some((o, i) => o.t === 'talk' && o.npc === npc && !objDone(id, i))) return '?'; return q.length ? '.' : null; }
 // where should the guide arrow point for a quest
+// where a villager is for the guide arrow: indoors they are found through their front door
+const npcAt = id => { const o = G.npcs && G.npcs[id]; if (!o) return NPCS[id]; return { x: o.x, z: o.z, rm: o.in ? o.home.rm : null }; };
 export function questTarget(id) {
+  const p = questSpot(id), rm = G.me.inside; if (!p) return p;
+  if (p.rm) return p.rm === rm ? p : rm ? { x: rm.x, z: rm.z + rm.d / 2 - .7 } : { x: p.rm.dx, z: p.rm.dz };
+  return rm ? { x: rm.x, z: rm.z + rm.d / 2 - .7 } : p;
+}
+function questSpot(id) {
   const q = QUESTS[id]; if (!G.me.c.quests[id]) return null;
-  if (isReady(id)) { const n = NPCS[q.giver]; return { x: n.x, z: n.z }; }
-  for (let i = 0; i < q.obj.length; i++) { if (objDone(id, i)) continue; const o = q.obj[i]; if (o.last && !q.obj.every((o2, j) => j === i || objDone(id, j))) continue; if (o.t === 'talk') { const n = NPCS[o.npc]; return { x: n.x, z: n.z }; } if (o.at) return { x: o.at[0], z: o.at[1] }; }
+  if (isReady(id)) return npcAt(q.giver);
+  for (let i = 0; i < q.obj.length; i++) { if (objDone(id, i)) continue; const o = q.obj[i]; if (o.last && !q.obj.every((o2, j) => j === i || objDone(id, j))) continue; if (o.t === 'talk') return npcAt(o.npc); if (o.at) return { x: o.at[0], z: o.at[1] }; }
   return null;
 }
 export function trackedQuest() { const c = G.me.c; if (c.track && c.quests[c.track]) return c.track; const ids = Object.keys(c.quests); return ids.find(i => QUESTS[i].type === 'main') || ids[0] || null; }

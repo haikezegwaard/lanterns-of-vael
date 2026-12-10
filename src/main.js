@@ -17,6 +17,9 @@ import { initAudio, setAudio, setMood } from './audio.js';
 import { net } from './net.js';
 import { clamp, angLerp, dist } from './util.js';
 import { makeItem, CLASSES } from './data.js';
+import { initPortrait, drawPortrait } from './portrait.js';
+import * as CO from './company.js';
+import * as ST from './story.js';
 
 let renderer, scene, camera, composer, last = 0, saveT = 0, moodT = 0, basePR = 1, resScale = 1, ftAvg = 16, resT = 0;
 const keys = {}, ptrs = new Map(), camPos = new THREE.Vector3(0, 30, 50), camLook = new THREE.Vector3(), want = new THREE.Vector3();
@@ -34,7 +37,7 @@ async function boot() {
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.08; document.body.classList.toggle('low', !Q.high);
   if (Q.shadows) { renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; }
   scene = G.scene = new THREE.Scene(); camera = G.camera = new THREE.PerspectiveCamera(58, 1, .25, 2600);
-  G.world = new World(scene, Q, renderer); FX.initFx(scene);
+  G.world = new World(scene, Q, renderer); FX.initFx(scene); initPortrait(renderer); G.portrait = drawPortrait;
   if (Q.bloom) {
     composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
     composer.addPass(new RenderPass(scene, camera)); composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), .3, .5, 1.0));
@@ -76,7 +79,7 @@ function bindInput(canvas) {
     if (k === 'escape') { UI.panelOpen() ? UI.closePanel() : UI.open('settings'); return; }
     const P = { i: 'bag', b: 'bag', l: 'quests', j: 'quests', c: 'hero', m: 'map', p: 'social' }[k]; if (P) { UI.open(P); return; }
     if (UI.panelOpen()) return;
-    if (k === '1' || k === '2' || k === '3') GM.useSkill(+k - 1); else if (k === 'q') GM.usePotion(); else if (k === 'shift') GM.roll(); else if (k === 'e' || k === 'f' || k === 'enter') GM.interact(); else if (k === 'tab') cycleTarget();
+    if (k >= '1' && k <= '4' && k.length === 1) { if (+k <= CLASSES[G.me.c.cls].skills.length) GM.useSkill(+k - 1); } else if (k === 'q') GM.usePotion(); else if (k === 'shift') GM.roll(); else if (k === 'e' || k === 'f' || k === 'enter') GM.interact(); else if (k === 'tab') cycleTarget();
   });
   addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
   addEventListener('blur', () => { for (const k in keys) keys[k] = false; G.input.btn = false; });
@@ -116,7 +119,8 @@ function updateCamera(dt) {
   const cam = G.cam, me = G.me; let tx = 0, ty = 9, tz = 0, d = 52, pitch = .3;
   if (me) {
     tx = me.x; ty = Math.max(me.y, -.3) + 1.8; tz = me.z; d = cam.dist; pitch = cam.pitch;
-    if (me.moving && G.now - cam.lastDrag > 2.5 && G.input.y > -.3 && !me.down) cam.yaw = angLerp(cam.yaw, me.ry + Math.PI, Math.min(1, dt * .9));
+    if (me.inside) { d = Math.min(d, 9.5); pitch = Math.max(pitch, .45); ty -= .3; } // indoors: a little closer and from higher up, and the view only turns when you turn it
+    else if (me.moving && G.now - cam.lastDrag > 2.5 && G.input.y > -.3 && !me.down) cam.yaw = angLerp(cam.yaw, me.ry + Math.PI, Math.min(1, dt * .9));
   } else cam.yaw += dt * .04;
   const cp = Math.cos(pitch); want.set(tx + Math.sin(cam.yaw) * cp * d, ty + Math.sin(pitch) * d, tz + Math.cos(cam.yaw) * cp * d);
   if (me) { // keep the camera out of buildings: pull it in along its line until it is clear
@@ -138,12 +142,12 @@ function loop(ts) {
   const sim = G.hitstop > 0 ? (G.hitstop -= dt, dt * .12) : dt;
   pollInput(); GM.update(sim); updateCamera(dt);
   const me = G.me, px = me ? me.x : 0, pz = me ? me.z : 0, py = me ? me.y : 3.4;
-  const gloom = me ? GM.gloomAt(px, pz) : 0, mist = biome(px, pz).marsh;
+  const rm = me && me.inside, gloom = me && !rm ? GM.gloomAt(px, pz) : 0, mist = rm ? 0 : biome(px, pz).marsh;
   G.world.update(dt, me ? G.hour : 18.2, gloom, mist, camera.position, px, py, pz);
   FX.updateFx(dt); UI.frame(dt);
   if (composer) composer.render(dt); else renderer.render(scene, camera);
   moodT -= dt; if (moodT <= 0) { moodT = 1; setMood(gloom > .4 ? 2 : G.world.night > .5 ? 1 : 0); }
   saveT += dt; if (saveT > 15 && me) { saveT = 0; R.saveStore(); }
 }
-G.debug = { GM, R, UI, net, height, mk: makeItem, CL: CLASSES, MD }; window.VAEL = G;
+G.debug = { GM, R, UI, net, height, mk: makeItem, CL: CLASSES, MD, CO, ST }; window.VAEL = G;
 requestAnimationFrame(() => setTimeout(boot, 30)); // let the loading screen paint first

@@ -53,21 +53,46 @@ const SKINS = [0xd8a680, 0xc99270, 0xe0b490, 0xb9805c];
 
 // ---------- humanoids ----------
 // look -> rigged model (chars.js) and how it is dressed; anything missing falls back to the hand-built figure below
+// repaint helpers for the two peasant textures: G* = the girl (skirt, sash, blouse, hair), M* = the man (shirt, vest, beard)
+const GS = (h, s, l) => ({ r: [0, .41, .752, 1], h: [345, 40], s: .2, to: [h, s, l] }), GA = (h, s, l) => ({ r: [0, .41, .752, 1], h: [150, 215], s: .15, to: [h, s, l] }),
+  GC = (h, s, l) => ({ r: [.29, 0, .645, .135], h: [350, 32], s: .3, lmax: .5, to: [h, s, l] }),
+  GB = (h, s, l) => ({ r: [0, 0, .23, .38], s: .1, to: [h, s, l] }), GH = (h, s, l) => ({ r: [.665, .02, 1, .322], s: .08, to: [h, s, l] });
+const MS = (h, s, l) => [[.02, .02, .352, .215], [0, .478, .362, .674], [0, .674, .47, 1]].map(r => ({ r, s: .1, to: [h, s, l] })), MV = (h, s, l, sa) => [[0, .215, .336, .488], [.336, 0, .655, .372]].map(r => ({ r, s: 0, to: [h, s, l, sa] })),
+  MB = (h, s, l, sa = 0) => ({ r: [.322, .372, .772, .713], grey: true, to: [h, s, l, sa] });
 const RIG = {
   warrior: ['paladin'], ranger: ['erika'], mage: ['ganfaul', { orb: 1 }], druid: ['akai', { tint: 0xdcecd0, orb: 1 }],
-  elder: ['girl', { tint: 0xe2dcec, scale: .98 }], herbal: ['girl', { tint: 0xe0f0d8 }], child: ['girl', { tint: 0xffeef2 }],
-  smith: ['man', { tint: 0xe8d6c8, scale: 1.06 }], farmer: ['man', { tint: 0xf6eed2 }], scholar: ['man', { tint: 0xdde2f2, scale: .95 }], guard: ['guard'],
+  elder: ['girl', { scale: .96, rc: [GS(275, .8, .72), GA(42, 1.1, 1.2), GB(265, .5, 1), GH(-1, .08, 1.3), GC(270, .5, .9)] }],
+  herbal: ['girl', { rc: [GS(112, .85, .8), GA(45, .5, 1.5), GB(80, .8, .9), GH(24, .9, .5), GC(95, .8, .9)], basket: 1 }],
+  child: ['girl', { rc: [GS(48, 1.3, 1.25), GA(205, 1, 1.2), GB(-1, .2, 1.35), GH(14, 1.7, .85)], head: 1.22 }],
+  woman2: ['girl', { scale: 1.02, wide: .97, rc: [GS(215, .9, .85), GA(-1, .1, 1.7), GB(205, .5, 1.1), GH(28, .5, .28), GC(-1, .12, 2)] }],
+  woman3: ['girl', { scale: .99, wide: 1.06 }],
+  innkeep: ['girl', { scale: 1.03, wide: 1.1, rc: [GS(22, .7, .55), GA(40, .6, 1.4), GB(-1, .15, 1.5), GH(16, 1.3, .62), GC(-1, .1, 1.9)] }],
+  smith: ['man', { scale: 1.08, wide: 1.1, rc: [MS(14, .9, .55), MV(28, 1, 1, .35), MB(26, 1, .42, .42)], hammer: 1 }],
+  farmer: ['man', { rc: [MS(45, 1.1, 1.15), MV(95, 1, 1.1, .25)], hat: 1 }],
+  scholar: ['man', { scale: .98, wide: .88, rc: [MS(222, 1, .78), MV(252, 1, .8, .3), MB(-1, 1, .72)] }],
+  man2: ['man', { scale: 1.01, rc: [MS(175, .8, .9), MV(30, 1, .9, .3), MB(22, 1, .58, .55)] }],
+  guard: ['guard', { rc: [{ r: [.03, 0, .31, 1], h: [340, 25], to: [215, .9, .9] }] }], guard2: ['guard', { scale: 1.04 }],
+  hunter: ['erika', { scale: .98 }], traveller: ['akai', { tint: 0xd8d0c0, scale: 1.02 }],
   hollow: ['nightshade', { tint: 0xb4a8cc, melee: 'swipe' }], warden: ['dreyar', { tint: 0xb0a4b8, emissive: 0x16040a, sword: 0xff4a6a }], thorn: ['pumpkin', { tint: 0xa8c886 }],
 };
 const PLAYER = { warrior: 1, ranger: 1, mage: 1, druid: 1 }, _c1 = new THREE.Color(), _c2 = new THREE.Color();
 function rigged(o, [key, r = {}]) {
   let tint = r.tint; if (PLAYER[o.look] && o.color !== undefined) tint = _c1.set(r.tint ?? 0xffffff).lerp(_c2.set(o.color).lerp(new THREE.Color(0xffffff), .35), .3).getHex();
-  const root = CH.makeChar(key, { tint, emissive: r.emissive, scale: (o.scale || 1) * (r.scale || 1), melee: r.melee }), g = root.userData.grip;
+  const sc = (o.scale || 1) * (r.scale || 1), root = CH.makeChar(key, { tint, emissive: r.emissive, scale: sc, melee: r.melee, recolor: r.rc ? { id: o.look, ops: r.rc.flat() } : undefined }), u = root.userData, g = u.grip;
+  if (r.wide) root.scale.set(sc * r.wide, sc, sc * r.wide);
+  if (r.head) { const hb = u.bone('Head'); if (hb) hb.scale.setScalar(r.head); }
   if (g && r.sword) { // the Gloomwarden's blade
     const steel = mat('metal', 0x565262, .5, .9); P(g, GEO.box, steel, 0, .62, 0, .085, 1.15, .022); P(g, GEO.box, steel, 0, .04, 0, .3, .05, .05); P(g, GEO.cyl, mat('leather', 0x2a262c, .8), 0, -.07, 0, .035, .2, .035);
     P(g, GEO.box, bas(r.sword), 0, .62, 0, .03, 1.1, .026); const gl = glowSprite(r.sword, 1.3, .5); gl.position.y = .7; g.add(gl);
   }
   if (g && r.orb) { const gl = glowSprite(o.color ?? 0xb48cff, .42, .55); gl.position.y = .02; g.add(gl); }
+  if (g && r.hammer) { P(g, GEO.cyl, mat('wood', 0x8a6a48, .8), 0, .16, 0, .035, .42, .035); P(g, GEO.box, mat('metal', 0x6a6a72, .5, .8), 0, .36, 0, .2, .1, .1); }
+  // things worn on the head or carried: fixed to the bone in its rest pose
+  const wear = (bone, y, build) => { const hb = u.bone(bone); if (!hb) return; root.updateMatrixWorld(true); const h = new THREE.Group(); hb.getWorldPosition(h.position); h.position.y += y * sc; h.scale.setScalar(sc); root.add(h); build(h); root.updateMatrixWorld(true); hb.attach(h); };
+  if (r.hat) wear('Head', .17, h => { const straw = mat('thatch', 0xf2dc9a, 1); const brim = new THREE.Mesh(new THREE.CylinderGeometry(.36, .4, .03, 20), straw), top = new THREE.Mesh(new THREE.SphereGeometry(.17, 16, 10, 0, 6.3, 0, 1.75), straw), band = new THREE.Mesh(new THREE.CylinderGeometry(.171, .171, .04, 16), mat('cloth', 0x8a3a2a, .9));
+    brim.rotation.x = -.08; top.position.y = -.02; top.scale.y = .9; band.position.y = .035; h.add(brim, top, band); h.traverse(m => { if (m.isMesh) m.castShadow = true; }); });
+  if (r.basket) wear('LeftHand', -.16, h => { const wick = mat('thatch', 0xb08a52, 1), b = new THREE.Mesh(new THREE.CylinderGeometry(.16, .12, .15, 14, 1, true), wick), bot = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, .02, 14), wick), hd = new THREE.Mesh(new THREE.TorusGeometry(.15, .012, 6, 14, Math.PI), wick);
+    b.material.side = THREE.DoubleSide; bot.position.y = -.07; hd.position.y = .06; h.add(b, bot, hd); for (let i = 0; i < 5; i++) { const f = new THREE.Mesh(GEO.sph, mat('cloth', [0x6ad98a, 0xe07aa0, 0xe0c050, 0x7ab0e0, 0x5ab868][i], .9)); f.scale.setScalar(.075); f.position.set(Math.sin(i * 1.3) * .07, .05, Math.cos(i * 1.3) * .07); h.add(f); } });
   ground(root, 1.1);
   return root;
 }

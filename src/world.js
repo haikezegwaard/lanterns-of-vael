@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { buildVillage } from './village.js';
+import { buildInteriors, FLOOR } from './interiors.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { clamp, lerp, smooth, fbm, vnoise, rng } from './util.js';
 import { PLACES, PATHS, LANTERNS, HOUSES } from './data.js';
@@ -42,6 +44,7 @@ export function heightRaw(x, z) {
 }
 const HS = 384, HO = 192; let HC = null;
 export function height(x, z) {
+  if (x > 300) return 3.4; // the rooms inside houses stand out here on one flat floor
   const fx = x + HO, fz = z + HO;
   if (!HC || fx < 0 || fz < 0 || fx >= HS || fz >= HS) return heightRaw(x, z);
   const i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, k = j * (HS + 1) + i;
@@ -158,7 +161,7 @@ export class World {
     const S = (t, o = {}) => new THREE.MeshStandardMaterial({ map: t.map, normalMap: Q.high ? t.normalMap : null, vertexColors: true, roughness: .92, metalness: 0, ...o });
     this.mat = { stone: S(TEX.stone), wood: S(TEX.wood, { roughness: .85 }), plaster: S(TEX.plaster), thatch: S(TEX.thatch, { roughness: 1 }), rock: S(TEX.rock), bark: S(TEX.bark), iron: S(TEX.metal, { roughness: .55, metalness: Q.high ? .7 : .2 }) };
     this.buildSky(renderer); this.buildTerrain(); this.buildWater(); this.buildLights();
-    this.buildTrees(); this.buildRocks(); this.buildStructures(); this.buildLanterns(); this.buildMotes(); this.initGrass();
+    this.buildTrees(); this.buildRocks(); this.buildStructures(); buildInteriors(this); this.buildSmoke(); this.buildLanterns(); this.buildMotes(); this.initGrass();
   }
   addCol(x, z, r) { const k = (Math.floor(x / 8)) + ',' + (Math.floor(z / 8)); let a = this.cols.get(k); if (!a) this.cols.set(k, a = []); a.push(x, z, r); }
   // a solid rectangle (half-sizes hw x hd, turned by rot about Y) - walls, stalls, fences; top = how high it blocks the camera
@@ -402,57 +405,12 @@ export class World {
     const put = (b, geo, hex, P, L) => b.add(geo, hex, P ? P.clone().multiply(L) : L);
     const glow = (hex, P, L) => { const g = GEO.box.toNonIndexed(); g.applyMatrix4(P ? P.clone().multiply(L) : L); const n = g.attributes.position.count, a = new Float32Array(n * 3); _c.set(hex); for (let i = 0; i < n; i++) { a[i * 3] = _c.r; a[i * 3 + 1] = _c.g; a[i * 3 + 2] = _c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); G.push(g); };
     const W = 0x6b5a48, Wd = 0x4a3b2c;
-    HOUSES.forEach((H, hi) => {
-      const y = height(H.x, H.z) - .25, P = M(H.x, y, H.z, 1, 1, 1, Math.atan2(-H.x, -H.z)), { w, d, h } = H, tower = hi === 7, Y0 = h + .9, hs = d / 2 + .5, Rr = (tower ? d * .9 : d * .68) * hs / (d / 2), L = Math.hypot(hs, Rr), a = Math.atan2(Rr, hs);
-      put(ST, GEO.box, 0xd8d4cc, P, M(0, .45, 0, w + .5, .9, d + .5));
-      put(tower ? ST : PL, GEO.box, tower ? 0xcfcac0 : H.wall, P, M(0, .9 + h / 2, 0, w, h, d));
-      for (const sx of [-1, 1]) { put(tower ? ST : PL, GEO.tri, tower ? 0xcfcac0 : H.wall, P, M(sx * (w / 2 - .06), Y0 - .02, 0, 2 * hs - .15, Rr - .06, .12, Math.PI / 2)); for (const sz of [-1, 1]) put(WD, GEO.box, Wd, P, M(sx * (w / 2 + .02), .9 + h / 2, sz * (d / 2 + .02), .26, h, .26)); }
-      for (const sz of [-1, 1]) { put(WD, GEO.box, Wd, P, M(0, Y0 - .1, sz * (d / 2 + .03), w + .3, .24, .2)); if (!tower) put(WD, GEO.box, Wd, P, M(0, .9 + h * .5, sz * (d / 2 + .03), w, .16, .12)); }
-      for (const sx of [-1, 1]) put(WD, GEO.box, Wd, P, M(sx * (w / 2 + .03), Y0 - .1, 0, .2, .24, d + .3));
-      for (const s of [-1, 1]) {
-        put(RF, GEO.box, H.roof, P, M(0, Y0 + Rr / 2 - .12, s * hs / 2, w + 1.3, .24, L + .25, 0, s * a));
-        for (const e of [-1, 1]) put(WD, GEO.box, Wd, P, M(e * (w / 2 + .62), Y0 + Rr / 2, s * hs / 2 - s * .22, .1, .2, L + 1.1, 0, s * a));
-      }
-      put(WD, GEO.box, Wd, P, M(0, Y0 + Rr + .02, 0, w + 1.5, .18, .2));
-      if (!tower) put(ST, GEO.box, 0xbfb9ae, P, M(w * .27, Y0 + Rr * .75, -d * .18, .75, Rr * .9 + .8, .75));
-      put(WD, GEO.box, 0x5a4634, P, M(0, 1.95, d / 2 + .06, 1.15, 2.1, .14)); put(WD, GEO.box, Wd, P, M(0, 3.08, d / 2 + .1, 1.6, .2, .2));
-      for (const s of [-1, 1]) put(WD, GEO.box, Wd, P, M(s * .7, 1.95, d / 2 + .1, .18, 2.2, .2));
-      put(ST, GEO.box, 0xc8c2b8, P, M(0, .6, d / 2 + .65, 1.9, .5, .9));
-      for (const sx of [-1, 1]) {
-        const wy = .9 + h * .58;
-        glow(0xffc878, P, M(sx * w * .3, wy, d / 2 + .02, .7, .8, .08)); glow(0xffc878, P, M(sx * (w / 2 + .02), wy, 0, .08, .8, .8));
-        for (const [px, pz, ry] of [[sx * w * .3, d / 2 + .06, 0], [sx * (w / 2 + .06), 0, Math.PI / 2]]) {
-          put(WD, GEO.box, Wd, P, M(px, wy - .47, pz, .95, .12, .16, ry)); put(WD, GEO.box, Wd, P, M(px, wy + .47, pz, .95, .12, .16, ry)); put(WD, GEO.box, Wd, P, M(px, wy, pz, .07, .85, .1, ry)); put(WD, GEO.box, Wd, P, M(px, wy, pz, .78, .07, .1, ry));
-        }
-      }
-      this.addBox(H.x, H.z, w / 2 + .3, d / 2 + .3, Math.atan2(-H.x, -H.z), y + Y0 + Rr + 1);
-    });
+    buildVillage(this, { ST, WD, PL, RF, IR, RK, put, glow });
     const vy = 3.4;
-    // well
-    put(ST, GEO.cyl, 0xd0cbc0, null, M(-6, vy + .45, 10, 2.1, .9, 2.1)); put(IR, GEO.cyl, 0x10202c, null, M(-6, vy + .87, 10, 1.55, .1, 1.55));
-    for (const s of [-1, 1]) put(WD, GEO.box, W, null, M(-6 + s * 1, vy + 1.6, 10, .16, 2.4, .16));
-    put(WD, GEO.box, W, null, M(-6, vy + 2.5, 10, 2.3, .14, .14)); for (const s of [-1, 1]) put(RF, GEO.box, 0xa89878, null, M(-6, vy + 3.05, 10 + s * .55, 2.8, .14, 1.5, 0, s * .75)); this.addCol(-6, 10, 1.25);
-    // herbalist stall, forge, bounty board, crates, barrels
-    put(WD, GEO.box, W, null, M(13, vy + .5, 9, 2.6, 1, 1.2, -.6)); put(RF, GEO.box, 0x9a4a3c, null, M(13, vy + 2.35, 9, 3.1, .08, 1.9, -.6, 0, .15));
-    for (const s of [-1, 1]) put(WD, GEO.box, Wd, null, M(13 + s * 1.05, vy + 1.2, 9 + s * .72, .12, 2.4, .12)); this.addBox(13, 9, 1.45, .8, -.6, vy + 2.6);
-    for (let i = 0; i < 5; i++) { const g = GEO.blob.clone(); g.applyMatrix4(M(12.3 + i * .32, vy + 1.12, 8.5 + i * .22, .2)); const n = g.attributes.position.count, a = new Float32Array(n * 3); _c.set([0x6ad9a0, 0xe07aa0, 0x7ab0e0, 0xe0c050, 0xb888e0][i]).multiplyScalar(.7); for (let k = 0; k < n; k++) { a[k * 3] = _c.r; a[k * 3 + 1] = _c.g; a[k * 3 + 2] = _c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); G.push(g); }
-    put(ST, GEO.box, 0xb8b2a8, null, M(-13.2, vy + .6, 5.2, 1.9, 1.2, 1.5)); glow(0xff6a1a, null, M(-13.2, vy + 1.22, 5.2, 1.2, .1, .9));
-    put(IR, GEO.box, 0x55555c, null, M(-11.2, vy + .45, 5.4, .45, .9, .8)); put(IR, GEO.box, 0x77777f, null, M(-11.2, vy + .98, 5.4, .6, .22, 1.25)); this.addBox(-13.2, 5.2, 1.05, .85, 0, vy + 1.3); this.addCol(-11.2, 5.4, .55);
-    const fg = glowSprite(0xff7a2a, 4, .6); fg.position.set(-13.2, vy + 1.6, 5.2); sc.add(fg);
-    for (const s of [-1, 1]) put(WD, GEO.box, Wd, null, M(9 + s * .95, vy + 1.1, -9.5, .16, 2.3, .16));
-    this.addBox(9, -9.5, 1.15, .2, 0, vy + 2.3);
-    put(WD, GEO.box, W, null, M(9, vy + 1.5, -9.5, 2.1, 1.3, .1)); put(PL, GEO.box, 0xfff6e0, null, M(8.6, vy + 1.6, -9.42, .5, .6, .04)); put(PL, GEO.box, 0xfff6e0, null, M(9.4, vy + 1.45, -9.42, .45, .55, .04));
-    for (const [x, z, s] of [[20, -9, 1], [21, -9.6, .7], [20.4, -8.2, .8], [-17, 12, .9], [3, 24.5, .8], [-9, -15, .8], [23.5, 5.5, .9]]) { const barrel = Math.round(x * 7) % 2 === 0; this.addCol(x, z, s * .55); put(WD, barrel ? GEO.cyl : GEO.box, W, null, M(x, vy + s * (barrel ? .55 : .45), z, s * .9, s * (barrel ? 1.1 : .9), s * .9, x)); if (barrel) for (const k of [.25, .85]) put(IR, GEO.cyl, 0x66666c, null, M(x, vy + s * k, z, s * .94, .06, s * .94)); }
     // farm field + fence
     for (let i = 0; i < 6; i++) put(WD, GEO.box, 0x4a3828, null, M(-32, vy + .08, -22 + i * 1.6, 9, .22, .9));
     for (let i = 0; i < 8; i++) for (const z of [-24, -12]) put(WD, GEO.box, W, null, M(-37.5 + i * 1.6, vy + .55, z, .14, 1.1, .14, i));
     for (const z of [-24, -12]) for (const y of [.45, .85]) put(WD, GEO.box, W, null, M(-32, vy + y, z, 11.4, .1, .08)); for (const z of [-24, -12]) this.addBox(-32, z, 5.75, .12, 0, vy + 1);
-    // lamp posts
-    this.lamps = [];
-    for (const [x, z] of [[7, 7], [-7, 7], [7, -7], [-7, -7], [22, 7], [-19, -4], [-3, 30], [8, -26], [30, 9]]) {
-      const y = height(x, z); put(WD, GEO.box, Wd, null, M(x, y + 1.5, z, .16, 3, .16)); put(WD, GEO.box, Wd, null, M(x + .3, y + 2.9, z, .7, .1, .1)); put(IR, GEO.box, 0x44444a, null, M(x + .55, y + 2.6, z, .3, .42, .3));
-      glow(0xffc070, null, M(x + .55, y + 2.6, z, .2, .3, .2)); const s = glowSprite(0xffb85a, 5, 0); s.position.set(x + .55, y + 2.6, z); sc.add(s); this.lamps.push(s); this.addCol(x, z, .25);
-    }
     // Stormcrest ruins
     const [cx, cz] = PLACES.crest, cy = height(cx, cz);
     put(ST, GEO.cyl, 0xb8b8c4, null, M(cx, cy - .15, cz, 28, .6, 28)); put(ST, GEO.cyl, 0xd0d0dc, null, M(cx, cy + .1, cz, 12.5, .5, 12.5));
@@ -473,6 +431,11 @@ export class World {
     for (const r of [15, 19, 23]) for (const s of [-1, 1]) put(WD, GEO.cyl, Wd, null, M(lx + dx * r - dz * s * .9, .1, lz + dz * r + dx * s * .9, .22, 1.9, .22));
     for (const [b, k] of [[ST, 'stone'], [WD, 'wood'], [PL, 'plaster'], [RF, 'thatch'], [IR, 'iron'], [RK, 'rock']]) { const m = b.build(this.mat[k]); m.castShadow = m.receiveShadow = true; sc.add(m); }
     this.glowMat = new THREE.MeshBasicMaterial({ vertexColors: true }); sc.add(new THREE.Mesh(mergeGeometries(G.map(g => g.index ? g.toNonIndexed() : g)), this.glowMat));
+  }
+  // chimney smoke: a handful of soft puffs per chimney in one draw call, each fading as it rises
+  buildSmoke() {
+    const n = this.smokes.length * 6, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 4), 4));
+    this.smoke = new THREE.Points(g, new THREE.PointsMaterial({ size: 2.1, map: glowTex(), transparent: true, depthWrite: false, vertexColors: true, sizeAttenuation: true })); this.smoke.frustumCulled = false; this.scene.add(this.smoke);
   }
   buildLanterns() {
     for (const id in LANTERNS) {
@@ -549,6 +512,7 @@ export class World {
   // hour 0..24, gloom 0..1 (inside an unlit region), mist 0..1 (marsh), cam + player positions
   update(dt, hour, gloom, mist, cam, px, py, pz) {
     this.uTime.value += dt; const T = this.uTime.value;
+    { const ins = !!this.inside; if (ins !== this._ins) { this._ins = ins; this.scene.background = ins ? this.inBg : null; this.sky.visible = this.mtn.visible = this.motes.visible = this.smoke.visible = !ins; } }
     let i = 0; while (i < KEYS.length - 2 && hour >= KEYS[i + 1][0]) i++;
     const A = KEYS[i], Bk = KEYS[i + 1], t = clamp((hour - A[0]) / (Bk[0] - A[0]), 0, 1), U = this.skyU;
     const cover = U.cover.value = clamp(.42 + .3 * Math.sin(T * .011) + .15 * Math.sin(T * .037 + 2) + gloom * .5 + mist * .25, 0, 1), dim = 1 - cover * .35;
@@ -571,6 +535,10 @@ export class World {
     this.torch.position.set(px, py + 5, pz); this.torch.intensity = dark * 24;
     this.glowMat.color.setScalar(.12 + dark * 1.2);
     for (const s of this.lamps) s.material.opacity = dark * .75;
+    { const P = this.smoke.geometry.attributes.position, C = this.smoke.geometry.attributes.color, g = .6 - dark * .42;
+      for (let i = 0; i < P.count; i++) { const b = this.smokes[i / 6 | 0], age = (T * .16 + (i % 6) / 6 + (i / 6 | 0) * .37) % 1, wob = Math.sin(T * .7 + i * 2.1) * .35 * age;
+        P.setXYZ(i, b[0] + age * 1.9 + wob, b[1] + age * 4.6, b[2] + age * .8 + Math.cos(T * .5 + i) * .25 * age); C.setXYZW(i, g, g, g * 1.03, Math.sin(Math.PI * Math.min(1, age * 1.15)) * .3 * (1 - age * .5)); }
+      P.needsUpdate = C.needsUpdate = true; }
     let best = null, bd = 1e9;
     for (const id in this.lanterns) {
       const L = this.lanterns[id]; L.k = clamp(L.k + (L.lit ? dt * .5 : -dt), 0, 1);
@@ -580,6 +548,16 @@ export class World {
       const d = Math.hypot(px - L.x, pz - L.z); if (L.k > 0 && d < bd) { bd = d; best = L; }
     }
     if (best && bd < 70) { this.lanternLight.position.set(best.x, best.g.position.y + 4.5 * best.g.scale.y, best.z); this.lanternLight.intensity = best.k * (6 + dark * 18); } else this.lanternLight.intensity = 0;
+    if (this.inside) { // indoors: a dark surround, steady warm light from above, the hearth as the lamp, and walls that step aside for the camera
+      const rm = this.inside, fog = this.scene.fog; fog.color.copy(this.inBg); fog.near = 20; fog.far = 52;
+      this.sun.color.setHex(0xfff0dc); this.sun.intensity = 1.7; this.sun.target.position.set(px, py, pz); this.sun.position.set(px + 16, py + 60, pz + 24);
+      this.hemi.intensity = this.Q.high ? 2 : 3; this.hemi.color.setHex(0xffeccc); this.hemi.groundColor.setHex(0x5a4634); this.scene.environmentIntensity = .35;
+      this.torch.position.set(px, py + 3.4, pz); this.torch.intensity = 9;
+      this.lanternLight.position.set(rm.x + rm.fire[0], FLOOR + 1.1, rm.z + rm.fire[1]); this.lanternLight.intensity = 34 + Math.sin(T * 9) * 5 + Math.sin(T * 23.7) * 3;
+      this.roomWin.color.setHex(0xd6eaff).lerp(_c.setHex(0x1a2238), night);
+      for (const w of rm.walls) w.g.visible = (cam.x - rm.x - w.px) * w.nx + (cam.z - rm.z - w.pz) * w.nz > 0;
+      return;
+    }
     const mu = this.moteU, pxs = this.px || 1; mu.cam.value.copy(cam);
     if (gloom > .3) { mu.color.value.setHex(0xa070ff); mu.opacity.value = .55 * gloom; mu.size.value = 70 * pxs; }
     else if (night > .5) { mu.color.value.setHex(0xd6ff6a); mu.opacity.value = .95 * night; mu.size.value = 85 * pxs; }

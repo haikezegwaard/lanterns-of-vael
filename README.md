@@ -35,6 +35,27 @@ Publish: `./deploy.sh` (needs the GitHub CLI, signed in with `gh auth login`).
 
 Local test: `./build.sh && npx http-server docs` (add `?net=bc` to test multiplayer between two tabs of one browser).
 
+## Game systems
+
+- **Classes**: warrior and ranger fight with Strength and have three skills; mage and druid are weak with a weapon but cast four spells driven by Magic (`CLASSES`, `SKILLS` in `src/data.js`).
+- **Attributes**: Strength, Agility, Magic, Vitality. Four points at creation, two per level; an origin adds two more and a small perk (`ORIGINS`). `calcStats` in `src/rpg.js` holds every formula.
+- **Talents**: three paths of three talents per class (`TREES`); the effects are plain numbers read by `calcStats` and the skills in `src/game.js`.
+- **Team play**: every class gives an aura to friends nearby (`AURAS`), and a skill leaves a class mark that a friend of another class can set off as a combo (`MARKS`, `hitEnemy`).
+- "Choose for me" (`c.auto`) spends attribute and talent points automatically.
+
+## The Company: one world for the whole family
+
+- `src/company.js` keeps the **chronicle**: a list of deeds that only grows (`done`, `lit`, and decisions `q` with an exclusive key `x`), plus one card per hero. Every device has its own copy in its save.
+- When two devices connect they exchange copies and combine them (`merge`): deeds are united, the newest hero card wins, and of two decisions with the same key the earlier one stands. New deeds are sent live (`cd`, `ch`, `co` messages in `src/game.js`).
+- The world is read from the chronicle: which Lanterns burn, what was decided in each main quest, who was sent away. `applyWorld` in `src/game.js` shows it.
+- A hero who was away when a main quest was finished hears the tale from the quest giver (`qStatus` returns `told`) and moves on with the story.
+- `src/story.js` holds the story rules: the three ways (Brave, Kind, Clever), trust and hearts, what villagers tell at 1, 2 and 3 hearts, gifts, rumours, clues, and the verdict on who opened the door. The culprit is one of three villagers, picked from the Company's id, so it differs per family.
+- Texts: `ch.*` and `out.*` (decisions), `tk.*` (villagers' own stories), `cl.*` (clues), `rk.*` (the verdict), `co.*` in `src/i18n.js`.
+
+## Icons
+
+The drawn icons come from [game-icons.net](https://game-icons.net) by Lorc, Delapouite and contributors, licensed CC BY 3.0. `tools/build-icons.mjs` copies the ones listed in `tools/icons.txt` into `src/icons.js`.
+
 ## Character models
 The people and humanoid enemies are [Mixamo](https://www.mixamo.com) characters and motion clips (Adobe). They were
 downloaded as FBX, converted with FBX2glTF, then shrunk by `tools/build-chars.mjs` (textures to WebP, meshes simplified
@@ -45,6 +66,14 @@ point a look at it in `RIG` in `src/models.js`.
 
 Mixamo's terms allow using these assets inside a game, but not passing the model files on as standalone assets -
 keep that in mind before making this repository public.
+
+## Villagers
+
+Villagers share two Mixamo peasant models; `RIG` in `src/models.js` repaints regions of their texture (dress, sash, hair, shirt, vest, beard) so each looks different, and `NPCS` / `FOLK` in `src/data.js` give each a daily path with things to do (talk, sit, work). The village itself is built in `src/village.js`.
+
+## Inside the houses
+
+Every cottage can be entered. The rooms are built in `src/interiors.js` (`ROOMS`: one entry per house in `HOUSES`, with a kind and a size) and stand far outside the island at x > 300, where `height()` is one flat floor. A wall hides itself while the camera is behind it. Villagers with a `home` in `NPCS` go inside for the night (20:00 to 6:30) and stand or sit at that room's `spot`; shops have a counter that opens the keeper's shop at any hour.
 
 ## Creatures
 Animals and monsters that are not human-shaped use their own skeleton and clips: any GLB with an idle clip and a

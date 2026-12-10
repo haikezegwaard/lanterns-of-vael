@@ -27,6 +27,8 @@ function noise(dur, vol = .2, freq = 1000, type = 'bandpass', delay = 0, slide =
 }
 const arp = (fs, step, dur, type = 'sine', vol = .12) => fs.forEach((f, i) => tone(f, dur, type, vol, 0, i * step));
 const S = {
+  door: () => { noise(.12, .2, 260); tone(110, .12, 'triangle', .1, .6); },
+  combo: () => { arp([523, 784, 1047], .05, .3, 'triangle'); noise(.12, .14, 1800); },
   swing: () => noise(.16, .16, 700, 'bandpass', 0, 2.5), hit: () => { noise(.08, .22, 320); tone(150, .09, 'square', .06, .5); }, bow: () => { tone(620, .1, 'triangle', .1, .5); noise(.1, .08, 3200); },
   zap: () => tone(900, .16, 'sine', .1, .5), fire: () => noise(.45, .18, 400, 'bandpass', 0, 3), boom: () => { noise(.55, .4, 160, 'lowpass'); tone(75, .45, 'sine', .3, .4); },
   ice: () => { tone(1900, .45, 'sine', .08, .35); noise(.3, .08, 5200); }, heal: () => arp([523, 659, 784, 1047], .07, .45), roots: () => noise(.5, .15, 240, 'bandpass', 0, .5),

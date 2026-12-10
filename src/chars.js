@@ -91,10 +91,35 @@ const HIT = { shoot: [.62, .3], cast: [.42, .27], slash: [.5, .34], swipe: [.36,
 const warp = (name, p) => { const h = HIT[name]; return !h ? p : p < h[1] ? p / h[1] * h[0] : h[0] + (p - h[1]) / (1 - h[1]) * (1 - h[0]); };
 const _v = new THREE.Vector3();
 
-// o: { tint, emissive, emissiveIntensity, scale, melee }
+// Repaint parts of a character's texture so that villagers sharing a model wear different clothes and hair.
+// rc: { id, ops: [{ r: [x0, y0, x1, y1] as fractions of the texture, h: [from, to] hue range in degrees (optional),
+//   grey: true = only washed-out light pixels such as white hair, to: [hue or -1 to keep, saturation x, lightness x, saturation +] }] }
+function recolored(T, mat, rc) {
+  const id = mat.uuid + '|rc|' + rc.id; let mm = T.mats.get(id); if (mm) return mm;
+  mm = mat.clone(); const src = mat.map && mat.map.image;
+  if (src && src.width) {
+    const w = src.width, h = src.height, cv = document.createElement('canvas'); cv.width = w; cv.height = h; const ctx = cv.getContext('2d', { willReadFrequently: true }); ctx.drawImage(src, 0, 0);
+    for (const op of rc.ops) {
+      const x0 = Math.round(op.r[0] * w), y0 = Math.round(op.r[1] * h), bw = Math.round((op.r[2] - op.r[0]) * w), bh = Math.round((op.r[3] - op.r[1]) * h), img = ctx.getImageData(x0, y0, bw, bh), d = img.data, [th, sm, lm, sa = 0] = op.to;
+      for (let i = 0; i < d.length; i += 4) {
+        const r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, dl = mx - mn; let hh = 0, ss = 0;
+        if (dl > 1e-4) { ss = dl / (1 - Math.abs(2 * l - 1) + 1e-6); hh = mx === r ? ((g - b) / dl + 6) % 6 : mx === g ? (b - r) / dl + 2 : (r - g) / dl + 4; hh *= 60; }
+        if (op.grey) { if (ss > .22 || l < .42) continue; } else { if (ss < (op.s ?? .12) || l > (op.lmax ?? 2)) continue; if (op.h) { const [a, e] = op.h; if (a <= e ? (hh < a || hh > e) : (hh < a && hh > e)) continue; } }
+        const nh = th < 0 ? hh : th, ns = Math.min(1, Math.max(0, ss * sm + sa)), nl = Math.min(1, Math.max(0, l * lm)), c = (1 - Math.abs(2 * nl - 1)) * ns, x = c * (1 - Math.abs((nh / 60) % 2 - 1)), m = nl - c / 2, k = Math.floor(nh / 60) % 6;
+        const [R, G2, B] = k === 0 ? [c, x, 0] : k === 1 ? [x, c, 0] : k === 2 ? [0, c, x] : k === 3 ? [0, x, c] : k === 4 ? [x, 0, c] : [c, 0, x];
+        d[i] = (R + m) * 255; d[i + 1] = (G2 + m) * 255; d[i + 2] = (B + m) * 255;
+      }
+      ctx.putImageData(img, x0, y0);
+    }
+    const tx = new THREE.CanvasTexture(cv), o = mat.map; tx.flipY = o.flipY; tx.colorSpace = o.colorSpace; tx.wrapS = o.wrapS; tx.wrapT = o.wrapT; tx.channel = o.channel; tx.anisotropy = o.anisotropy; mm.map = tx;
+  }
+  T.mats.set(id, mm); return mm;
+}
+// o: { tint, emissive, emissiveIntensity, scale, melee, recolor }
 export function makeChar(key, o = {}) {
   const T = TPL[key]; if (!T.clips) buildClips(T);
   const root = new THREE.Group(), body = cloneSkinned(T.fit); root.add(body);
+  if (o.recolor) body.traverse(m => { if (m.isSkinnedMesh) m.material = recolored(T, m.material, o.recolor); });
   if (o.tint !== undefined || o.emissive !== undefined) {
     const mk = (o.tint ?? 'n') + '|' + (o.emissive ?? 'n') + '|' + (o.emissiveIntensity ?? 1);
     body.traverse(m => { if (!m.isSkinnedMesh) return; const id = m.material.uuid + mk; let mm = T.mats.get(id); if (!mm) { mm = m.material.clone(); if (o.tint !== undefined) mm.color.set(o.tint).multiplyScalar(T.C.gain || 1); if (o.emissive !== undefined) { mm.emissive.set(o.emissive); mm.emissiveIntensity = o.emissiveIntensity ?? 1; } T.mats.set(id, mm); } m.material = mm; });
@@ -105,12 +130,15 @@ export function makeChar(key, o = {}) {
     a.enabled = true; a.setEffectiveWeight(w); a.time = t; live.add(a);
   };
   const melee = o.melee || T.C.melee;
-  const u = { baseScale: scale, sp: 0, ti: Math.random() * 9, tr: Math.random(), one: null, oneT: 0, oneDur: 1, oneFull: true, ov: 0, dead: 0, deadT: 0, rollOv: 0, rollP: 0, blk: 0, spin: 0, acc: 0, fr: 0, bones: null };
+  const u = { baseScale: scale, sp: 0, ti: Math.random() * 9, tr: Math.random(), one: null, oneT: 0, oneDur: 1, oneFull: true, ov: 0, aw: 0, an: null, at: 0, tw: Math.random(), dead: 0, deadT: 0, rollOv: 0, rollP: 0, blk: 0, spin: 0, acc: 0, fr: 0, bones: null };
   u.anim = (dt, s) => {
     if (!root.visible) return;
     // far-away characters animate at a third of the frame rate
     u.acc += dt; if (G.camera && (u.fr++ % 3) && _v.copy(root.position).sub(G.camera.position).lengthSq() > 1600) return; dt = u.acc; u.acc = 0;
-    u.sp += ((s.moving ? 1 : 0) - u.sp) * Math.min(1, dt * 10); const k = u.sp; u.ti = (u.ti + dt) % C.idle.dur; u.tr = (u.tr + dt * (o.runRate || 1.2) * (.55 + .45 * k)) % C.run.dur;
+    u.sp += ((s.moving ? 1 : 0) - u.sp) * Math.min(1, dt * 10); const k = u.sp; u.ti = (u.ti + dt) % C.idle.dur; u.tr = (u.tr + dt * (o.runRate || 1.2) * (.55 + .45 * k)) % C.run.dur; u.tw = (u.tw + dt * (s.walkRate || 1)) % C.walk.dur;
+    // villagers: s.walk = stroll instead of run; s.act = a looping clip that replaces the idle (talk, sit, or a work motion), s.actUpper = arms only
+    const act = s.act && C[s.act] ? s.act : null; if (act && u.an !== act) { if (u.aw < .05) u.at = Math.random() * C[act].dur; u.an = act; }
+    u.aw += ((act ? 1 : 0) - u.aw) * Math.min(1, dt * 4); if (u.an) u.at = (u.at + dt * (s.actRate || 1)) % C[u.an].dur;
     let ovU = 0, ovL = 0; const prev = new Set(live); live.clear();
     // death (hold the last frame), roll, attack, block - in that order of priority
     u.dead += ((s.dead ? 1 : 0) - u.dead) * Math.min(1, dt * 12); u.deadT = s.dead ? Math.min(C.death.dur - .001, u.deadT + dt * 2) : u.dead < .02 ? 0 : u.deadT;
@@ -129,7 +157,9 @@ export function makeChar(key, o = {}) {
     u.blk += ((s.block ? 1 : 0) - u.blk) * Math.min(1, dt * 12);
     if (u.blk > .01 && ovU < .99) { const w = u.blk * (1 - ovU); set('block', 'U', w, u.ti % C.block.dur); ovU += w; }
     const bu = 1 - ovU, bl = 1 - ovL;
-    set('idle', 'U', bu * (1 - k), u.ti); set('run', 'U', bu * k, u.tr); set('idle', 'L', bl * (1 - k), u.ti); set('run', 'L', bl * k, u.tr);
+    const loco = s.walk ? 'walk' : 'run', lt = s.walk ? u.tw : u.tr, aU = u.an ? u.aw : 0, aL = u.an && !s.actUpper ? u.aw : 0;
+    set('idle', 'U', bu * (1 - k) * (1 - aU), u.ti); set('idle', 'L', bl * (1 - k) * (1 - aL), u.ti); if (u.an) { set(u.an, 'U', bu * (1 - k) * aU, u.at); set(u.an, 'L', bl * (1 - k) * aL, u.at); }
+    set(loco, 'U', bu * k, lt); set(loco, 'L', bl * k, lt);
     for (const a of prev) if (!live.has(a)) a.setEffectiveWeight(0);
     body.rotation.y = spin; mixer.update(0);
   };

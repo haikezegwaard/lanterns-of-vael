@@ -31,35 +31,90 @@ export const HOUSES = [
   { x: -13, z: 24, w: 5, d: 5, h: 3, roof: 0xccc0a4, wall: 0xf6ecd8 },
   { x: 28, z: -4, w: 3.6, d: 3.6, h: 6.5, roof: 0xb0a890, wall: 0xcfcac0 },
 ];
+// home: the house (index in HOUSES) a villager goes into for the night, via: points to walk past on the way there.
+// path: where a villager goes during the day: [x, z, seconds to stay, what to do there ('talk', 'sit', 'work' = hammering), x/z to face]. They stop and turn to you when you come close.
 export const NPCS = {
-  mara: { x: 3, z: -5, look: 'elder', color: 0x7a5aa8 },
-  bram: { x: -11.5, z: 7.5, look: 'smith', color: 0x8a4b2f, shop: 'gear' },
-  wil: { x: 11, z: 10.5, look: 'herbal', color: 0x4f8a52, shop: 'potion' },
-  fenna: { x: 5, z: 15.5, look: 'child', color: 0xe07a9a },
-  joris: { x: -23, z: -10, look: 'farmer', color: 0xb08a3a },
-  roos: { x: 25, z: 2, look: 'guard', color: 0x4a6a9a },
-  tobias: { x: -6.5, z: -15.5, look: 'scholar', color: 0x3f5f8f },
+  mara: { x: 3, z: -5, look: 'elder', color: 0x7a5aa8, home: 6, via: [[-7.5, 3]], path: [[3, -5, 16], [5.6, -2.6, 9, 'talk', 0, 0], [1.2, -7.6, 8]] },
+  bram: { x: -11.5, z: 7.5, look: 'smith', color: 0x8a4b2f, shop: 'gear', home: 0, path: [[-11.3, 6.6, 14, 'work', -11.2, 5.4], [-13.3, 6.9, 6, null, -13.2, 5.2], [-10, 8.6, 5]] },
+  wil: { x: 11, z: 10.5, look: 'herbal', color: 0x4f8a52, shop: 'potion', home: 1, path: [[11, 10.5, 12, null, 13, 9], [9.2, 12.4, 7], [12.4, 11.6, 6, 'talk', 13, 9]] },
+  fenna: { x: 5, z: 15.5, look: 'child', color: 0xe07a9a, run: 1, home: 2, path: [[5, 15.5, 4], [0.5, 13.2, 1.5], [-2.5, 16.5, 3, 'talk'], [2, 19, 1.5]] },
+  joris: { x: -23, z: -10, look: 'farmer', color: 0xb08a3a, home: 5, path: [[-23, -10, 10], [-25.6, -12.6, 7, null, -32, -18], [-25.4, -7.6, 6]] },
+  roos: { x: 25, z: 2, look: 'guard', color: 0x4a6a9a, path: [[25, 2, 9, null, 40, 6], [25.2, -2.6, 6, null, 40, -3], [27, 5.2, 6, null, 40, 9]] },
+  tobias: { x: -6.5, z: -15.5, look: 'scholar', color: 0x3f5f8f, home: 3, path: [[-6.5, -15.5, 12], [-4.2, -13.8, 7, 'talk', 0, 0]] },
   board: { x: 9, z: -8.5, look: 'board' },
+  hilde: { x: 676.6, z: 396.85, look: 'innkeep', color: 0x8a5a3a, shop: 'potion', ry: 0 }, // the innkeeper stands behind her bar inside the inn (room 4, see interiors.js)
 };
+// villagers without a name: they only make the village feel lived in
+export const FOLK = [
+  { look: 'woman2', path: [[-4.2, 12.2, 7, null, -6, 10], [2.2, 8.6, 3], [10.2, 8, 8, 'talk', 13, 9], [4.5, 3.5, 5, null, 0, 0]] },
+  { look: 'woman3', path: [[-2.6, -10.6, 600, 'talk', -1.1, -10.1]] }, { look: 'man2', path: [[-1.1, -10.1, 600, 'talk', -2.6, -10.6]], rate: .8 },
+  { look: 'traveller', path: [[5.14, 5.98, 600, 'sit', 0, 0]], seat: 1 },
+  { look: 'hunter', path: [[30.5, 6.2, 12, null, 44, 8], [33, 3.4, 8, null, 44, 3]] },
+  { look: 'guard2', path: [[26.4, -7.4, 600, null, 40, -8]] },
+];
 export const LORE = [[-14, -29], [37, -36], [-121, -10], [-96, -57], [80, 63], [-22, 80], [45, -84], [38, 112]];
 export const CHESTS = [[-58, 48], [80, -20], [-124, -46], [120, 26], [-44, 118], [-60, -76], [24, -98], [-80, 20]];
 
 // ---- Classes, skills, talents ----
+// Four attributes (classic RPG): str = weapon damage + armour, agi = crits + speed, mag = spell power + energy, vit = life.
+// Fighters (warrior, ranger) hit hard with Strength and have 3 skills; casters (mage, druid) are weak with a weapon but get 4 skills driven by Magic.
+export const ATTRS = ['str', 'agi', 'mag', 'vit'];
+export const ATTR_ICON = { str: 'biceps', agi: 'sprint', mag: 'crystal-wand', vit: 'heart-plus' };
+export const START_PTS = 4, LVL_PTS = 2;
+export const ORIGINS = { farm: { a: 'vit', ic: 'wheat' }, hunt: { a: 'agi', ic: 'deer-track' }, book: { a: 'mag', ic: 'spell-book' }, forge: { a: 'str', ic: 'anvil' } };
 export const CLASSES = {
-  warrior: { icon: '⚔️', hp: 135, hpL: 22, pow: 11, powL: 2.4, range: 3, melee: true, atkCd: .55, arm: 12, skills: ['cleave', 'shield', 'whirl'] },
-  ranger: { icon: '🏹', hp: 100, hpL: 16, pow: 10, powL: 2.3, range: 20, atkCd: .62, arm: 5, skills: ['power', 'volley', 'eagle'], proj: 0xffe9a8 },
-  mage: { icon: '🔮', hp: 92, hpL: 14, pow: 11, powL: 2.5, range: 18, atkCd: .78, arm: 3, skills: ['fireball', 'nova', 'meteor'], proj: 0x8fd0ff },
-  druid: { icon: '🌿', hp: 108, hpL: 17, pow: 9.5, powL: 2.2, range: 16, atkCd: .72, arm: 6, skills: ['mend', 'roots', 'bloom'], proj: 0x9dff8a },
+  warrior: { icon: '⚔️', ic: 'crossed-swords', wep: 'broadsword', role: ['tank', 'melee'], ease: 1, main: 'str', mark: 'w', attr: { str: 8, agi: 3, mag: 1, vit: 8 }, rec: ['str', 'vit'], hp: 112, hpL: 18.4, pow: 9.5, powL: 2.07, basic: 1, range: 3, melee: true, atkCd: .55, arm: 12, skills: ['cleave', 'shield', 'whirl'] },
+  ranger: { icon: '🏹', ic: 'bowman', wep: 'pocket-bow', role: ['dps', 'far'], ease: 1, main: 'str', mark: 'r', attr: { str: 7, agi: 8, mag: 2, vit: 3 }, rec: ['str', 'agi'], hp: 93, hpL: 14.9, pow: 8.8, powL: 2.02, basic: 1, range: 20, atkCd: .62, arm: 5, skills: ['power', 'volley', 'eagle'], proj: 0xffe9a8 },
+  mage: { icon: '🔮', ic: 'wizard-face', wep: 'wizard-staff', role: ['burst', 'control'], ease: 2, main: 'mag', mark: 'm', attr: { str: 1, agi: 4, mag: 10, vit: 5 }, rec: ['mag', 'vit'], hp: 82, hpL: 12.4, pow: 9.2, powL: 2.08, basic: .72, range: 18, atkCd: .78, arm: 3, skills: ['fireball', 'nova', 'meteor', 'blink'], proj: 0x8fd0ff },
+  druid: { icon: '🌿', ic: 'oak-leaf', wep: 'wood-stick', role: ['heal', 'support'], ease: 2, main: 'mag', mark: 'd', attr: { str: 3, agi: 3, mag: 8, vit: 6 }, rec: ['mag', 'vit'], hp: 94, hpL: 14.8, pow: 8.2, powL: 1.9, basic: .72, range: 16, atkCd: .72, arm: 6, skills: ['mend', 'roots', 'bloom', 'bark'], proj: 0x9dff8a },
 };
 export const SKILLS = {
-  cleave: { icon: '🪓', cd: 4, cost: 20, lvl: 1 }, shield: { icon: '🛡️', cd: 14, cost: 15, lvl: 3 }, whirl: { icon: '🌀', cd: 15, cost: 35, lvl: 6 },
-  power: { icon: '🎯', cd: 5, cost: 20, lvl: 1 }, volley: { icon: '🌧️', cd: 11, cost: 30, lvl: 3 }, eagle: { icon: '🦅', cd: 20, cost: 25, lvl: 6 },
-  fireball: { icon: '🔥', cd: 4, cost: 22, lvl: 1 }, nova: { icon: '❄️', cd: 13, cost: 30, lvl: 3 }, meteor: { icon: '☄️', cd: 18, cost: 40, lvl: 6 },
-  mend: { icon: '💚', cd: 6, cost: 25, lvl: 1 }, roots: { icon: '🌱', cd: 11, cost: 25, lvl: 3 }, bloom: { icon: '🌸', cd: 20, cost: 40, lvl: 6 },
+  cleave: { ic: 'axe-swing', cd: 4, cost: 20, lvl: 1 }, shield: { ic: 'vibrating-shield', cd: 14, cost: 15, lvl: 3 }, whirl: { ic: 'whirlwind', cd: 15, cost: 35, lvl: 6 },
+  power: { ic: 'on-target', cd: 5, cost: 20, lvl: 1 }, volley: { ic: 'arrow-cluster', cd: 11, cost: 30, lvl: 3 }, eagle: { ic: 'eagle-emblem', cd: 20, cost: 25, lvl: 6 },
+  fireball: { ic: 'fireball', cd: 4, cost: 22, lvl: 1 }, nova: { ic: 'ice-spell-cast', cd: 13, cost: 30, lvl: 3 }, meteor: { ic: 'meteor-impact', cd: 18, cost: 40, lvl: 6 }, blink: { ic: 'teleport', cd: 9, cost: 15, lvl: 2 },
+  mend: { ic: 'healing', cd: 6, cost: 25, lvl: 1 }, roots: { ic: 'plant-roots', cd: 11, cost: 25, lvl: 3 }, bloom: { ic: 'lotus-flower', cd: 20, cost: 40, lvl: 6 }, bark: { ic: 'tree-branch', cd: 16, cost: 25, lvl: 2 },
 };
-export const PASSIVES = { tough: { icon: '❤️' }, might: { icon: '💪' }, swift: { icon: '💨' } };
-export const MAX_RANK = 5, MAX_LVL = 12;
+// Party auras: every hero strengthens all friends within 30 m. Two heroes of the same class give the same aura once, so mixed parties are stronger.
+export const AURAS = { warrior: { ic: 'checked-shield', c: '#8ab8ff' }, ranger: { ic: 'targeting', c: '#ffd060' }, mage: { ic: 'crystal-ball', c: '#b08aff' }, druid: { ic: 'oak-leaf', c: '#7adf6a' } };
+// Combo marks: a skill leaves its class's mark on an enemy for a few seconds; a hit from a hero of ANOTHER class sets off a combo.
+export const MARKS = { w: { cls: 'warrior', c: 0xffb070 }, r: { cls: 'ranger', c: 0xffe060 }, m: { cls: 'mage', c: 0x8fe0ff }, d: { cls: 'druid', c: 0x7adf6a } };
+// Talent trees: 3 paths per class, 3 talents per path: [id, icon, max rank, effect per rank]. The 2nd needs 2 points in its path, the 3rd needs 5.
+export const TREES = {
+  warrior: {
+    guard: [['w_skin', 'heart-plus', 3, { hp: .05 }], ['w_wall', 'vibrating-shield', 2, { cd_shield: .12, sk_shield: .25 }], ['w_second', 'heart-wings', 1, { second: 1 }]],
+    fury: [['w_edge', 'broadsword', 3, { pow: .05 }], ['w_butcher', 'axe-swing', 2, { sk_cleave: .2, sk_whirl: .15 }], ['w_blood', 'bleeding-wound', 1, { leech: .06 }]],
+    lead: [['w_rhythm', 'sprint', 3, { cdr: .04, spd: .02 }], ['w_rally', 'checked-shield', 2, { aura: .5 }], ['w_sunder', 'cracked-shield', 1, { combo: .3 }]],
+  },
+  ranger: {
+    marks: [['r_aim', 'targeting', 3, { crit: 3 }], ['r_dead', 'on-target', 2, { sk_power: .25 }], ['r_head', 'headshot', 1, { critd: .5 }]],
+    hunt: [['r_keen', 'pocket-bow', 3, { pow: .05 }], ['r_storm', 'arrow-cluster', 2, { sk_volley: .2, cd_volley: .1 }], ['r_double', 'double-shot', 1, { multi: .3 }]],
+    scout: [['r_feet', 'sprint', 3, { spd: .03, cdr: .03 }], ['r_gift', 'eagle-emblem', 2, { cd_eagle: .15, sk_eagle: .25 }], ['r_pack', 'wolf-howl', 1, { aura: .5, combo: .25 }]],
+  },
+  mage: {
+    fire: [['m_kindle', 'small-fire', 3, { pow: .05 }], ['m_blaze', 'fireball', 2, { sk_fireball: .2, sk_meteor: .15 }], ['m_shower', 'meteor-impact', 1, { cd_meteor: .4 }]],
+    frost: [['m_frost', 'heart-plus', 3, { hp: .05 }], ['m_deep', 'ice-spell-cast', 2, { sk_nova: .2, frz: .5 }], ['m_ward', 'ice-cube', 1, { ward: 1 }]],
+    arcane: [['m_flow', 'crystal-ball', 3, { en: .08 }], ['m_quick', 'teleport', 2, { cdr: .05, cd_blink: .15 }], ['m_echo', 'echo-ripples', 1, { echo: .2 }]],
+  },
+  druid: {
+    life: [['d_hands', 'healing', 3, { heal: .08 }], ['d_deep', 'heart-plus', 2, { sk_mend: .2, cd_mend: .1 }], ['d_rebirth', 'angel-wings', 1, { revive: 1 }]],
+    grove: [['d_bark', 'tree-branch', 3, { hp: .04, arm: .06 }], ['d_vines', 'plant-roots', 2, { sk_roots: .2, rootd: .5 }], ['d_keeper', 'oak-leaf', 1, { aura: 1 }]],
+    wild: [['d_wild', 'thorny-vine', 3, { pow: .05 }], ['d_bloom', 'lotus-flower', 2, { sk_bloom: .2, cd_bloom: .1 }], ['d_wrath', 'lightning-tree', 1, { combo: .3 }]],
+  },
+};
+export const TREE_NEED = [0, 2, 5];
+export const MAX_LVL = 12;
 export const xpFor = l => 60 + l * l * 40;
+
+// ---- Story depth: three ways to be a hero, trust, and decisions the whole Company lives with ----
+export const VIRTUES = { brave: { ic: 'sword-clash', c: '#ff9a6a' }, kind: { ic: 'heart-plus', c: '#ff8ab0' }, clever: { ic: 'spell-book', c: '#8ac8ff' } };
+// trust points needed for 1..5 hearts with a villager
+export const HEARTS = [2, 5, 9, 14, 20];
+// what each villager likes to be given, and which kind of hero they warm to
+export const LIKES = { mara: ['mushroom', 'kind'], bram: ['ore', 'brave'], wil: ['moonpetal', 'kind'], fenna: ['herb', 'brave'], joris: ['herb', 'kind'], roos: ['ore', 'brave'], tobias: ['moonpetal', 'clever'], hilde: ['mushroom', 'kind'] };
+// the decision at the heart of each main quest. need: how strong in that way a hero must be (anyone of the party who is present counts)
+export const CHOICES = { m1: { need: 0 }, m2: { need: 0 }, m3: { need: 1 }, m4: { need: 2 }, m5: { need: 3 } };
+// villagers with a story of their own to tell (three parts, opening with 1, 2 and 3 hearts)
+export const TALKERS = ['mara', 'bram', 'wil', 'fenna', 'joris', 'roos', 'tobias'];
 
 // ---- Enemies ----
 export const ENEMIES = {
@@ -97,7 +152,7 @@ export const SPAWNS = [
 export const RAR = [{ k: 'common', c: '#d5dbe0', m: 1 }, { k: 'uncommon', c: '#6fe06f', m: 1.18 }, { k: 'rare', c: '#5ab0ff', m: 1.38 }, { k: 'epic', c: '#d08bff', m: 1.62 }];
 export const SLOTS = ['weapon', 'head', 'chest', 'arms', 'legs', 'feet', 'trinket'];
 export const ARMOR = { head: .18, chest: .34, arms: .12, legs: .24, feet: .12 }; // each piece's share of a full suit's protection
-export const SLOT_ICON = { weapon: '🗡️', head: '⛑️', chest: '🥋', arms: '🧤', legs: '👖', feet: '🥾', trinket: '📿' };
+export const SLOT_ICON = { weapon: 'broadsword', head: 'visored-helm', chest: 'breastplate', arms: 'gauntlet', legs: 'armored-pants', feet: 'boots', trinket: 'gem-pendant' };
 export const BAG = 30;
 export const MAT_ICON = { herb: '🌿', mushroom: '🍄', moonpetal: '🌸', ore: '⛏️', shard: '💠' };
 export function makeItem(slot, lvl, rar, uname) {
