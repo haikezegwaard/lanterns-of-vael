@@ -9,6 +9,10 @@ Every player hosts their own world under a 4-letter code (👥 menu). To play to
 on the start screen or in the 👥 menu. Browsers connect directly to each other (WebRTC via the free PeerJS broker),
 so it works best on the same Wi-Fi; the host should keep the game tab open and in front.
 
+### How devices find each other
+
+`src/net.js` first tries a direct connection (PeerJS, WebRTC). When two devices cannot reach each other directly (mobile data, strict routers) it falls back to a relay: both sides pass their messages through a public MQTT broker over WebSocket (`BROKERS`, tried in order; a host listens on all of them). `?net=relay` skips the direct attempt, for testing. The brokers are free public services without any guarantee; replace the list with your own broker if you ever run one.
+
 ## Project layout
 | Path | What |
 | --- | --- |

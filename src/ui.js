@@ -313,9 +313,9 @@ const VIEWS = {
       b.append(h('p', null, t('so.code')), h('div', { class: 'code' }, st.set.code, h('small', null, net.online ? '🟢 ' + t('so.online') : '🔴 ' + t('so.offline'))),
         btn('🔗 ' + t('so.copy'), e => { navigator.clipboard && navigator.clipboard.writeText(link).then(() => { e.target.textContent = '✓ ' + t('so.copied'); }, () => { }); }),
         h('p', null, t('so.joinh')), h('div', { class: 'row' }, h('input', { id: 'jc2', maxlength: 4, placeholder: 'ABCD', autocapitalize: 'characters' }), btn(t('so.join'), () => join($('jc2').value), 'gold')));
-    } else b.append(h('p', null, t('so.in', net.code)), btn(t('so.leave'), () => { GM.hostOwn(); closePanel(); }));
+    } else b.append(h('p', null, t('so.in', net.code) + (net.via === 'relay' ? ' ' + t('so.relay') : '')), btn(t('so.leave'), () => { GM.hostOwn(); closePanel(); }));
     if (G.others.size) b.append(h('h3', null, t('so.party')), h('div', { class: 'list' }, [...G.others.values()].map(o => h('div', { class: 'srow' }, h('div', null, CLASSES[o.cls].icon + ' ' + o.name + ' · ' + t('lvl') + ' ' + o.lvl), btn('🤝 ' + t('tr.trade'), () => { closePanel(); GM.tradeAsk(o.id); })))));
-    b.append(h('small', { class: 'hint' }, t('so.hint')));
+    b.append(h('small', { class: 'hint' }, t('so.hint')), h('details', { class: 'netlog' }, h('summary', null, t('so.details')), h('pre', null, (net.isHost ? 'host ' : 'guest ') + (net.code || '') + ' · direct ' + (net.direct ? 'open' : 'closed') + ' · relays ' + net.relays.filter(r => r.up).length + (net.via ? ' · via ' + net.via : '') + '\n' + net.diary.join('\n'))));
   },
   settings(b) {
     const st = R.store.set, c = G.me.c, tog = (label, val, fn) => h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: val ? '' : null, onchange: e => fn(e.target.checked) }), label);
@@ -401,7 +401,7 @@ function join(code, wait) {
     if (wait) { setTimeout(() => { if (G.me) join(code); }, 3500); return; } if (net.isHost && net.online) { toast(t('so.owncode'), 'bad'); return; }
   }
   const J = $('joining'); J.textContent = '⏳ ' + t('so.joining', code); J.classList.remove('hidden'); closePanel();
-  GM.joinWorld(code, (ok, why) => { J.classList.add('hidden'); if (ok) { toast('👥 ' + t('so.joined', code), 'gold'); banner(t('so.joined', code)); } else toast(t(why === 'peer-unavailable' ? 'so.fail' : 'so.fail2', code), 'bad'); });
+  GM.joinWorld(code, (ok, why) => { J.classList.add('hidden'); if (ok) { toast('👥 ' + t('so.joined', code), 'gold'); banner(t('so.joined', code)); } else toast(t(why === 'peer-unavailable' ? 'so.fail' : 'so.fail2', code) + ' [' + why + ']', 'bad'); });
 }
 export { join as joinCode };
 

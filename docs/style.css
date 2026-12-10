@@ -241,3 +241,4 @@ input:focus { border-color: var(--gold); }
 .coname { width: 100%; font: 700 18px Cinzel, serif; color: var(--gold); margin-bottom: 6px; } .chron em { font-style: normal; color: #a9a290; font-size: 12px; } .wtxt small { letter-spacing: .08em; color: #ff8ab0; }
 .who.r .wtxt small { letter-spacing: 0; color: #c9c2b0; }
 #joining { top: calc(64px + var(--st)); left: 50%; transform: translateX(-50%); padding: 8px 18px; border-radius: 99px; background: var(--glass); border: 1px solid var(--gold2); font-weight: 800; color: var(--gold); animation: pulse 1.4s infinite; white-space: nowrap; } .joinnote { color: var(--gold); font-weight: 700; }
+.netlog { margin-top: 8px; font-size: 12px; color: #a9a290; } .netlog summary { cursor: pointer; } .netlog pre { white-space: pre-wrap; font: 11px/1.5 ui-monospace, monospace; background: rgba(0, 0, 0, .3); border-radius: 8px; padding: 8px; margin: 6px 0 0; -webkit-user-select: text; user-select: text; }
