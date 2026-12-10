@@ -13,6 +13,7 @@ const CFG = {
   nightshade: { h: 2.0, melee: 'slash', gain: 1.15 }, dreyar: { h: 1.95, melee: 'slash', gain: 1.5 }, pumpkin: { h: 1.9, melee: 'swipe' },
 };
 export const MODELS = Object.keys(CFG);
+export const meleeOf = key => CFG[key].melee;
 // Creatures bring their own skeleton and clips (any GLB with an idle and a walk/run clip will do - see tools/build-creature.mjs).
 // h: shoulder-to-ground size in metres (height of the bounding box), clips: which of the file's clips to use, yaw: turn so it faces +Z
 const CREATURES = { fox: { h: 1.05, clips: { idle: 'Survey', run: 'Run' }, runRate: 1.5, smooth: true, tint: 0x8d8a86 } };

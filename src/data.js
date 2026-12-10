@@ -42,9 +42,17 @@ export const NPCS = {
   roos: { x: 25, z: 2, look: 'guard', color: 0x4a6a9a, path: [[25, 2, 9, null, 40, 6], [25.2, -2.6, 6, null, 40, -3], [27, 5.2, 6, null, 40, 9]] },
   tobias: { x: -6.5, z: -15.5, look: 'scholar', color: 0x3f5f8f, home: 3, path: [[-6.5, -15.5, 12], [-4.2, -13.8, 7, 'talk', 0, 0]] },
   board: { x: 9, z: -8.5, look: 'board' },
+  ilse: { x: -13.3, z: -6.9, look: 'tailor', color: 0xc46a8a, wardrobe: 1, ry: 1.09 }, // the seamstress, at her stall on the west side of the square
   hilde: { x: 676.6, z: 396.85, look: 'innkeep', color: 0x8a5a3a, shop: 'potion', ry: 0 }, // the innkeeper stands behind her bar inside the inn (room 4, see interiors.js)
 };
 // villagers without a name: they only make the village feel lived in
+// the wardrobe at Ilse's stall: [id, price]. Outfits are looks from RIG in models.js ('' = your class's own); owned things stay yours.
+export const WARDROBE = {
+  outfit: [['', 0], ['man', 0], ['woman3', 0], ['farmer', 3], ['woman2', 3], ['scholar', 5], ['innkeep', 5], ['smith', 8], ['guard', 15], ['warrior', 25], ['ranger', 25], ['mage', 25], ['druid', 25]],
+  hat: [['', 0], ['straw', 0], ['wreath', 0], ['cap', 4], ['ears', 6], ['wizard', 12], ['helm', 20], ['crown', 50]],
+  cape: [['', 0], ['grey', 0], ['red', 4], ['blue', 4], ['green', 4], ['black', 8], ['white', 8], ['royal', 35]],
+  color: [0xc0392b, 0xe67e22, 0xf1c40f, 0x27ae60, 0x16a085, 0x2980b9, 0x8e44ad, 0xe84393, 0xecf0f1, 0x34495e, 0x8d6e4a, 0x7ed6df],
+};
 export const FOLK = [
   { look: 'woman2', path: [[-4.2, 12.2, 7, null, -6, 10], [2.2, 8.6, 3], [10.2, 8, 8, 'talk', 13, 9], [4.5, 3.5, 5, null, 0, 0]] },
   { look: 'woman3', path: [[-2.6, -10.6, 600, 'talk', -1.1, -10.1]] }, { look: 'man2', path: [[-1.1, -10.1, 600, 'talk', -2.6, -10.6]], rate: .8 },

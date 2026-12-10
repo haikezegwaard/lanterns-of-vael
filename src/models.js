@@ -68,6 +68,7 @@ const RIG = {
   woman3: ['girl', { scale: .99, wide: 1.06 }],
   innkeep: ['girl', { scale: 1.03, wide: 1.1, rc: [GS(22, .7, .55), GA(40, .6, 1.4), GB(-1, .15, 1.5), GH(16, 1.3, .62), GC(-1, .1, 1.9)] }],
   smith: ['man', { scale: 1.08, wide: 1.1, rc: [MS(14, .9, .55), MV(28, 1, 1, .35), MB(26, 1, .42, .42)], hammer: 1 }],
+  tailor: ['girl', { rc: [GS(330, 1.1, .95), GA(190, .9, 1.1), GB(20, .4, 1.1), GH(8, 1.4, .7), GC(330, .7, .95)] }],
   farmer: ['man', { rc: [MS(45, 1.1, 1.15), MV(95, 1, 1.1, .25)], hat: 1 }],
   scholar: ['man', { scale: .98, wide: .88, rc: [MS(222, 1, .78), MV(252, 1, .8, .3), MB(-1, 1, .72)] }],
   man2: ['man', { scale: 1.01, rc: [MS(175, .8, .9), MV(30, 1, .9, .3), MB(22, 1, .58, .55)] }],
@@ -76,9 +77,37 @@ const RIG = {
   hollow: ['nightshade', { tint: 0xb4a8cc, melee: 'swipe' }], warden: ['dreyar', { tint: 0xb0a4b8, emissive: 0x16040a, sword: 0xff4a6a }], thorn: ['pumpkin', { tint: 0xa8c886 }],
 };
 const PLAYER = { warrior: 1, ranger: 1, mage: 1, druid: 1 }, _c1 = new THREE.Color(), _c2 = new THREE.Color();
+// ---- the wardrobe: what a hero can wear on top of their class (data in WARDROBE, src/data.js) ----
+const WM = {}, wm = (hex, rough = .85, metal = 0) => WM[hex + '/' + metal] || (WM[hex + '/' + metal] = new THREE.MeshStandardMaterial({ color: hex, roughness: rough, metalness: metal, side: THREE.DoubleSide }));
+const mesh = (g, m, x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; return o; };
+const bentCone = (r, hgt, bx, drop, seg = 16) => { const g = new THREE.ConeGeometry(r, hgt, seg, 6, true), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const t = (p.getY(i) + hgt / 2) / hgt; p.setX(i, p.getX(i) + bx * t * t); p.setY(i, p.getY(i) - drop * t * t * t); } g.computeVertexNormals(); return g; };
+const WG = {}; // geometries, built once
+const wg = (k, f) => WG[k] || (WG[k] = f());
+const HATS = {
+  straw: h => { const s = wm(0xf2dc9a, 1), brim = mesh(wg('brim', () => new THREE.CylinderGeometry(.36, .4, .03, 20)), s), top = mesh(wg('crownS', () => new THREE.SphereGeometry(.17, 16, 10, 0, 6.3, 0, 1.75)), s, 0, -.02, 0, 1, .9, 1), band = mesh(wg('bandS', () => new THREE.CylinderGeometry(.171, .171, .04, 16)), wm(0x8a3a2a), 0, .035, 0); brim.rotation.x = -.08; h.add(brim, top, band); },
+  wreath: h => { const ring = mesh(wg('ringW', () => new THREE.TorusGeometry(.15, .032, 8, 20)), wm(0x3f7a3a), 0, .02, 0); ring.rotation.x = Math.PI / 2; h.add(ring); [0xe0526a, 0xf0c040, 0xf2f0e6, 0x9a6ad8, 0xf08a3a, 0x5a9ae0, 0xe87aa8].forEach((c, i) => h.add(mesh(wg('bud', () => new THREE.SphereGeometry(.036, 8, 6)), wm(c), Math.sin(i * .9) * .155, .04, Math.cos(i * .9) * .155))); },
+  cap: h => { const felt = wm(0x2f6a3a), dome = mesh(wg('dome', () => new THREE.SphereGeometry(.16, 16, 10, 0, 6.3, 0, 1.6)), felt, 0, -.01, 0, 1, .8, 1.1), peak = mesh(wg('peak', () => new THREE.ConeGeometry(.16, .3, 14, 1)), felt, 0, 0, .15, .9, 1, .45), f = mesh(wg('feather', () => bentCone(.022, .4, .1, 0, 6)), wm(0xc8322c), -.13, .16, -.02); peak.rotation.x = Math.PI / 2; f.rotation.z = .4; h.add(dome, peak, f); },
+  ears: h => { const band = mesh(wg('bandE', () => new THREE.TorusGeometry(.14, .014, 6, 18, Math.PI)), wm(0x3a3030), 0, -.04, 0), fur = wm(0x4a4040), pink = wm(0xe8a0b0); h.add(band); for (const s of [-1, 1]) { const e = mesh(wg('ear', () => new THREE.ConeGeometry(.055, .11, 4)), fur, s * .09, .12, 0, 1, 1, .5), i = mesh(WG.ear, pink, s * .09, .11, .012, .6, .7, .3); e.rotation.z = i.rotation.z = -s * .25; h.add(e, i); } },
+  wizard: (h, col) => { const c = wm(col), brim = mesh(wg('brimW', () => new THREE.CylinderGeometry(.3, .32, .02, 22)), c), cone = mesh(wg('coneW', () => bentCone(.16, .52, -.14, .1)), c, 0, .26, 0), band = mesh(wg('bandW', () => new THREE.CylinderGeometry(.155, .162, .05, 18)), wm(0xe8c468, .5, .6), 0, .035, 0), star = mesh(wg('oct', () => new THREE.OctahedronGeometry(.04)), wm(0xe8c468, .5, .6), 0, .12, .15, 1, 1.4, .4); h.add(brim, cone, band, star); },
+  helm: h => { const st = wm(0x8a8a94, .4, .8), dome = mesh(wg('domeH', () => new THREE.SphereGeometry(.172, 18, 12, 0, 6.3, 0, 1.75)), st, 0, -.03, 0), rim = mesh(wg('rimH', () => new THREE.TorusGeometry(.17, .016, 6, 22)), wm(0x5a5a64, .4, .8), 0, -.04, 0), nose = mesh(wg('box', () => new THREE.BoxGeometry(1, 1, 1)), st, 0, -.1, .165, .03, .14, .02); rim.rotation.x = Math.PI / 2; h.add(dome, rim, nose);
+    for (const s of [-1, 1]) { const horn = mesh(wg('horn', () => bentCone(.04, .26, .1, 0, 10)), wm(0xe8e0cc, .6), s * .17, .1, 0); horn.scale.x = s; horn.rotation.z = -s * .9; h.add(horn); } },
+  crown: h => { const gold = wm(0xe8c468, .35, .9), ring = mesh(wg('ringC', () => new THREE.CylinderGeometry(.135, .13, .07, 20, 1, true)), gold, 0, .03, 0); h.add(ring); for (let i = 0; i < 8; i++) { const a = i * .785; h.add(mesh(wg('pt', () => new THREE.ConeGeometry(.026, .08, 4)), gold, Math.sin(a) * .132, .1, Math.cos(a) * .132)); if (i % 2 === 0) h.add(mesh(wg('gem', () => new THREE.SphereGeometry(.018, 8, 6)), wm([0xc8322c, 0x3a7ac8, 0x3aa860, 0x9a5ad8][i / 2], .2, .3), Math.sin(a) * .138, .035, Math.cos(a) * .138)); } },
+};
+const CAPES = { grey: [0x7a7a80], red: [0xb02a26], blue: [0x2a5a9a], green: [0x2f6a3a], black: [0x1e1c24], white: [0xeeeae0], royal: [0x6a2a8a, 0xe8c468] };
+const capeGeo = () => wg('cape', () => { const g = new THREE.PlaneGeometry(.62, 1.08, 6, 8), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), t = .5 - p.getY(i) / 1.08; p.setXYZ(i, x * (1 + t * .28), p.getY(i), Math.abs(x) * (1 - t) * (1 - t) * .3 - t * t * .13 + Math.sin(x * 19) * .014 * t); } g.computeVertexNormals(); return g; });
+// put the chosen hat and cape on a rigged hero (anchors are made in rigged())
+function dressUp(root, o) {
+  const u = root.userData;
+  if (o.hat && HATS[o.hat] && u.hatAnchor) { const h = new THREE.Group(); HATS[o.hat](h, o.color ?? 0x6a2a8a); u.hatAnchor.add(h); u.wornHat = h; if (u.ownHat) u.ownHat.visible = false; }
+  if (o.cape && CAPES[o.cape] && u.capeAnchor) { const [col, trim] = CAPES[o.cape], g = new THREE.Group(), c = mesh(capeGeo(), wm(col, .9), 0, -.42, 0); g.add(c); if (trim) { g.add(mesh(wg('trimC', () => new THREE.BoxGeometry(.78, .035, .02)), wm(trim, .4, .8), 0, -.955, -.135)); }
+    g.add(mesh(wg('clasp', () => new THREE.SphereGeometry(.028, 8, 6)), wm(0xe8c468, .4, .8), .21, .1, .09), mesh(WG.clasp, wm(0xe8c468, .4, .8), -.21, .1, .09)); u.capeAnchor.add(g); u.cape = g; }
+}
+export function swayCape(root, T, moving) { const c = root.userData.cape; if (c) c.rotation.x = (moving ? .4 : .06) + Math.sin(T * (moving ? 9 : 1.6)) * (moving ? .09 : .03); }
 function rigged(o, [key, r = {}]) {
+  // a hero in another outfit: the body of that look, but still fighting like their own class
+  if (PLAYER[o.look] && o.outfit && RIG[o.outfit] && o.outfit !== o.look) { const own = RIG[o.look][1] || {}, [k2, r2 = {}] = RIG[o.outfit]; key = k2; r = { ...r2, orb: own.orb, hammer: r2.hammer, basket: 0, head: 0, melee: CH.meleeOf(RIG[o.look][0]), rcId: o.outfit }; }
   let tint = r.tint; if (PLAYER[o.look] && o.color !== undefined) tint = _c1.set(r.tint ?? 0xffffff).lerp(_c2.set(o.color).lerp(new THREE.Color(0xffffff), .35), .3).getHex();
-  const sc = (o.scale || 1) * (r.scale || 1), root = CH.makeChar(key, { tint, emissive: r.emissive, scale: sc, melee: r.melee, recolor: r.rc ? { id: o.look, ops: r.rc.flat() } : undefined }), u = root.userData, g = u.grip;
+  const sc = (o.scale || 1) * (r.scale || 1), root = CH.makeChar(key, { tint, emissive: r.emissive, scale: sc, melee: r.melee, recolor: r.rc ? { id: r.rcId || o.look, ops: r.rc.flat() } : undefined }), u = root.userData, g = u.grip;
   if (r.wide) root.scale.set(sc * r.wide, sc, sc * r.wide);
   if (r.head) { const hb = u.bone('Head'); if (hb) hb.scale.setScalar(r.head); }
   if (g && r.sword) { // the Gloomwarden's blade
@@ -89,9 +118,8 @@ function rigged(o, [key, r = {}]) {
   if (g && r.hammer) { P(g, GEO.cyl, mat('wood', 0x8a6a48, .8), 0, .16, 0, .035, .42, .035); P(g, GEO.box, mat('metal', 0x6a6a72, .5, .8), 0, .36, 0, .2, .1, .1); }
   // things worn on the head or carried: fixed to the bone in its rest pose
   const wear = (bone, y, build) => { const hb = u.bone(bone); if (!hb) return; root.updateMatrixWorld(true); const h = new THREE.Group(); hb.getWorldPosition(h.position); h.position.y += y * sc; h.scale.setScalar(sc); root.add(h); build(h); root.updateMatrixWorld(true); hb.attach(h); };
-  wear('Head', .17, h => { u.hatAnchor = h; });
-  if (r.hat) wear('Head', .17, h => { u.ownHat = h; const straw = mat('thatch', 0xf2dc9a, 1); const brim = new THREE.Mesh(new THREE.CylinderGeometry(.36, .4, .03, 20), straw), top = new THREE.Mesh(new THREE.SphereGeometry(.17, 16, 10, 0, 6.3, 0, 1.75), straw), band = new THREE.Mesh(new THREE.CylinderGeometry(.171, .171, .04, 16), mat('cloth', 0x8a3a2a, .9));
-    brim.rotation.x = -.08; top.position.y = -.02; top.scale.y = .9; band.position.y = .035; h.add(brim, top, band); h.traverse(m => { if (m.isMesh) m.castShadow = true; }); });
+  wear('Head', .17, h => { u.hatAnchor = h; }); wear('Spine2', .16, h => { u.capeAnchor = h; h.position.z -= .12 * sc; }); if (PLAYER[o.look]) dressUp(root, o);
+  if (r.hat) wear('Head', .17, h => { u.ownHat = h; HATS.straw(h); });
   if (r.basket) wear('LeftHand', -.16, h => { const wick = mat('thatch', 0xb08a52, 1), b = new THREE.Mesh(new THREE.CylinderGeometry(.16, .12, .15, 14, 1, true), wick), bot = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, .02, 14), wick), hd = new THREE.Mesh(new THREE.TorusGeometry(.15, .012, 6, 14, Math.PI), wick);
     b.material.side = THREE.DoubleSide; bot.position.y = -.07; hd.position.y = .06; h.add(b, bot, hd); for (let i = 0; i < 5; i++) { const f = new THREE.Mesh(GEO.sph, mat('cloth', [0x6ad98a, 0xe07aa0, 0xe0c050, 0x7ab0e0, 0x5ab868][i], .9)); f.scale.setScalar(.075); f.position.set(Math.sin(i * 1.3) * .07, .05, Math.cos(i * 1.3) * .07); h.add(f); } });
   ground(root, 1.1);

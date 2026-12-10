@@ -49,6 +49,7 @@ They drive a headless Chromium with Playwright against `http://localhost:8765` (
 | `python3 tests/company.py` | The shared chronicle: deeds made alone, joining, merging, a decision taken once, the verdict, effects visible on both sides. |
 | `python3 tests/christmas.py` | Chat, the whole Christmas mission with two players, gift, screenshots in `/tmp/ws*.png`. |
 | `python3 tests/act1.py` | Fenna's guide lines, the sparks job, a trust-gated thread and its trace in the world for both players, a flickering Lantern steadied by two players, the motive at the verdict. |
+| `python3 tests/wardrobe.py` | Ilse's wardrobe with two players: trying on, too little gold, buying, what the other player sees, undo; screenshots `/tmp/wd_*.png`. |
 | `python3 tests/calendar.py` | In-game days pass, the season changes for host and guest, layouts switch, the day is saved. |
 | `python3 tests/season_shots.py christmas,autumn sq,n` | Screenshots of seasons (`/tmp/sn_<season>_<view>.png`); views are defined at the top of the file. |
 | `python3 tests/audio_record.py '[["village",{"place":"village"},20,null]]'` | Records the sound engine to `/tmp/au_<name>.webm`; check loudness with `ffmpeg -i … -af volumedetect -f null -`. Nobody has listened to it this way; it only shows that it plays and how loud. |

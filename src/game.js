@@ -250,7 +250,7 @@ export function spawnPlayer(c) {
   if (G.me) G.scene.remove(G.me.model);
   const me = G.me = { c, id: c.id, st: calcStats(c), x: c.x || 0, z: c.z || 7, y: 0, ry: Math.PI, hp: 1, en: 100, cds: {}, aura: {}, secondAt: 0, combos: 0, atkCd: 0, faceT: 0, rollT: 0, rollCd: 0, potCd: 0, buffs: { shield: 0, eagle: 0, spin: 0, bark: 0, ward: 0 }, target: null, down: false, reviveT: 0, lastCombat: -99, moving: false, seq: 0, kind: '', vx: 0, vz: 0, vry: Math.PI };
   me.hp = me.st.hp; me.y = height(me.x, me.z); G.hour = c.hour || 9; G.day = c.day || 0; SN.apply(true); dress();
-  me.model = MD.makeHumanoid({ look: c.cls, color: c.color }); G.scene.add(me.model); G.world.gcx = null;
+  me.model = MD.makeHumanoid({ look: c.cls, color: c.color, ...lookOf(c) }); G.scene.add(me.model); me.lk = lookSig(c); G.world.gcx = null;
   enterWorld(c); applyWorld();
   G.cam.yaw = 0; G.cam.snap = true;
 }
@@ -448,8 +448,15 @@ function festive() { const [x, z] = SE.TREE, y = height(x, z); sfx('lantern'); G
 // a hero who carries the fir shows it on their back
 // the season on the calendar has changed (or a game just began): dress the world and the people for it
 function dress() { const x = SN.FESTIVAL === 'christmas'; for (const id in G.npcs) if (G.npcs[id].model) MD.santaHat(G.npcs[id].model, x); for (const o of G.folk) MD.santaHat(o.model, x); }
-function tow(o, model) { { const n = o.sparks || 0; if ((o.sparkM ? o.sparkM.children.length : 0) !== n) { if (o.sparkM) G.scene.remove(o.sparkM); o.sparkM = null; if (n) { o.sparkM = new THREE.Group(); for (let i = 0; i < n; i++) o.sparkM.add(glowSprite(0xffe9a0, 1.2, .9)); G.scene.add(o.sparkM); } }
-    if (o.sparkM) { o.sparkM.position.set(o.x, o.y + 1.5, o.z); o.sparkM.children.forEach((s, i) => s.position.set(Math.sin(G.now * 2 + i * 2.1) * .85, Math.sin(G.now * 3 + i) * .25, Math.cos(G.now * 2 + i * 2.1) * .85)); } } MD.santaHat(model, SE.WINTER && !!(o === G.me ? o.c.flags[SE.giftKey] : o.xh)); if (o.carry && !o.carryM) { o.carryM = SE.carryMesh(); model.add(o.carryM); } else if (!o.carry && o.carryM) { model.remove(o.carryM); o.carryM = null; } }
+// ---- the wardrobe: what a hero wears (c.look = { o: outfit, h: hat, c: cape }) ----
+export const lookOf = c => { const L = (G.me && G.me.c === c && G.me.try) || c.look || {}; return { outfit: L.o || '', hat: L.h || '', cape: L.c || '' }; };
+const lookSig = c => { const L = c.look || {}; return [L.o || '', L.h || '', L.c || ''].join('|'); };
+const unsig = s => { const [o, h, c] = String(s || '').split('|'); return { outfit: o || '', hat: h || '', cape: c || '' }; };
+// build the model again in other clothes, standing where the old one stood
+function redress(o, spec) { const old = o.model, m = MD.makeHumanoid(spec); m.position.copy(old.position); m.rotation.y = old.rotation.y; G.scene.remove(old); G.scene.add(m); o.model = m; o.carryM = null; }
+export function wear() { const me = G.me, c = me.c; redress(me, { look: c.cls, color: (me.try && me.try.col) ?? c.color, ...lookOf(c) }); G.ui.refresh(); }
+function tow(o, model) { MD.swayCape(model, G.now, o.moving); { const n = o.sparks || 0; if ((o.sparkM ? o.sparkM.children.length : 0) !== n) { if (o.sparkM) G.scene.remove(o.sparkM); o.sparkM = null; if (n) { o.sparkM = new THREE.Group(); for (let i = 0; i < n; i++) o.sparkM.add(glowSprite(0xffe9a0, 1.2, .9)); G.scene.add(o.sparkM); } }
+    if (o.sparkM) { o.sparkM.position.set(o.x, o.y + 1.5, o.z); o.sparkM.children.forEach((s, i) => s.position.set(Math.sin(G.now * 2 + i * 2.1) * .85, Math.sin(G.now * 3 + i) * .25, Math.cos(G.now * 2 + i * 2.1) * .85)); } } MD.santaHat(model, SE.WINTER && !!(o === G.me ? o.c.flags[SE.giftKey] : o.xh) && !(o === G.me ? lookOf(o.c).hat : unsig(o.lk).hat)); if (o.carry && !o.carryM) { o.carryM = SE.carryMesh(); model.add(o.carryM); } else if (!o.carry && o.carryM) { model.remove(o.carryM); o.carryM = null; } }
 // ---- the world as the Company made it ----
 function makePet() { const m = MD.makeEnemyModel(ENEMIES.golem); m.scale.setScalar((m.userData.baseScale || 1) * .17); m.userData.baseScale = m.scale.x; return m; }
 export function applyWorld() {
@@ -654,22 +661,22 @@ function tickEvent() {
 function evDone() { if (dist(G.me.x, G.me.z, DEFEND.x, DEFEND.z) < 90) credit('event', 'defend'); G.ui.banner(t('ev.done')); sfx('complete'); after(4, () => { if (G.ev && G.ev.s === 'done') { G.ev = null; G.ui.event(null); } }); }
 
 // ================= multiplayer protocol =================
-const myInfo = () => { const c = G.me.c; return { id: c.id, name: c.name, cls: c.cls, color: c.color, lvl: c.lvl, g: gearSig(c), carry: G.me.carry ? 1 : 0, xh: c.flags[SE.giftKey] ? 1 : 0, sk: A1.carried(c) }; };
+const myInfo = () => { const c = G.me.c; return { id: c.id, name: c.name, cls: c.cls, color: c.color, lvl: c.lvl, g: gearSig(c), carry: G.me.carry ? 1 : 0, xh: c.flags[SE.giftKey] ? 1 : 0, sk: A1.carried(c), lk: lookSig(c) }; };
 export const gearSig = c => SLOTS.map(k => c.equip[k] ? c.equip[k].rar + 1 : 0).join('');
 function addOther(p) {
-  let o = G.others.get(p.id); if (o) { o.carry = !!p.carry; o.xh = !!p.xh; o.sparks = p.sk || 0; if (p.g && o.g !== p.g) { o.g = p.g; G.ui.refresh(); } if (o.lvl !== p.lvl) { o.lvl = p.lvl; G.scene.remove(o.label); o.label = MD.makePlate(p.name, p.lvl, p.color); G.scene.add(o.label); } return; }
+  let o = G.others.get(p.id); if (o) { o.carry = !!p.carry; o.xh = !!p.xh; o.sparks = p.sk || 0; if ((p.lk || '') !== (o.lk || '') || p.color !== o.color) { o.lk = p.lk; o.color = p.color; redress(o, { look: o.cls, color: p.color, ...unsig(p.lk) }); G.scene.remove(o.label); o.label = MD.makePlate(o.name, o.lvl, p.color); G.scene.add(o.label); G.ui.refresh(); } if (p.g && o.g !== p.g) { o.g = p.g; G.ui.refresh(); } if (o.lvl !== p.lvl) { o.lvl = p.lvl; G.scene.remove(o.label); o.label = MD.makePlate(p.name, p.lvl, p.color); G.scene.add(o.label); } return; }
   o = { ...p, sparks: p.sk || 0, x: 0, z: 0, y: 0, ry: 0, nx: 0, nz: 7, nry: 0, hp: 1, mhp: 1, down: false, moving: false, seq: 0, fresh: true };
-  o.model = MD.makeHumanoid({ look: p.cls, color: p.color }); o.label = MD.makePlate(p.name, p.lvl, p.color); G.scene.add(o.model, o.label); G.others.set(p.id, o);
+  o.model = MD.makeHumanoid({ look: p.cls, color: p.color, ...unsig(p.lk) }); o.lk = p.lk; o.label = MD.makePlate(p.name, p.lvl, p.color); G.scene.add(o.model, o.label); G.others.set(p.id, o);
 }
 function removeOther(id) { const o = G.others.get(id); if (!o) return; if (o.sparkM) G.scene.remove(o.sparkM); if (o.bub) G.scene.remove(o.bub); if (G.trade && G.trade.id === id) { G.trade = null; G.ui.trade(); } G.scene.remove(o.model, o.label); G.others.delete(id); }
 function clearOthers() { for (const id of [...G.others.keys()]) removeOther(id); }
-const roster = () => [myInfo(), ...[...G.others.values()].map(o => ({ id: o.id, name: o.name, cls: o.cls, color: o.color, lvl: o.lvl, g: o.g, carry: o.carry ? 1 : 0, xh: o.xh ? 1 : 0, sk: o.sparks || 0 }))];
+const roster = () => [myInfo(), ...[...G.others.values()].map(o => ({ id: o.id, name: o.name, cls: o.cls, color: o.color, lvl: o.lvl, g: o.g, carry: o.carry ? 1 : 0, xh: o.xh ? 1 : 0, sk: o.sparks || 0, lk: o.lk || '' }))];
 function setP(o, d) { o.nx = d[1]; o.nz = d[2]; o.nry = d[3]; o.moving = !!d[4]; o.hp = d[5]; o.mhp = d[6]; o.down = !!d[7]; if (d[8] !== o.seq) { if (o.seq !== undefined && !o.fresh) o.model.userData.attack(d[9], .35); o.seq = d[8]; } }
 const meState = () => { const me = G.me; return [me.id, r2(me.x), r2(me.z), r2(me.ry), me.moving ? 1 : 0, Math.round(me.hp), me.st.hp, me.down ? 1 : 0, me.seq, me.kind]; };
 let netT = 0, lastLvl = 0, codeTries = 0;
 function netTick(dt) {
   netT += dt; if (netT < .1) return; netT = 0; const me = G.me;
-  { const sg = me.c.lvl + gearSig(me.c) + (me.carry ? 'c' : '') + (me.c.flags[SE.giftKey] ? 'h' : '') + A1.carried(me.c); if (sg !== lastLvl) { lastLvl = sg; if (net.isHost) net.send({ t: 'roster', l: roster() }); else net.send({ t: 'info', p: myInfo() }); } }
+  { const sg = me.c.lvl + gearSig(me.c) + (me.carry ? 'c' : '') + (me.c.flags[SE.giftKey] ? 'h' : '') + A1.carried(me.c) + lookSig(me.c) + me.c.color; if (sg !== lastLvl) { lastLvl = sg; if (net.isHost) net.send({ t: 'roster', l: roster() }); else net.send({ t: 'info', p: myInfo() }); } }
   if (0) { if (net.isHost) net.send({ t: 'roster', l: roster() }); else net.send({ t: 'info', p: myInfo() }); }
   if (net.isHost) {
     if (!net.conns.size) return;

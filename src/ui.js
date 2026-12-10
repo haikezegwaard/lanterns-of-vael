@@ -1,7 +1,7 @@
 // All DOM UI: title screen, HUD, panels, touch controls.
 import * as THREE from 'three';
 import { G } from './state.js';
-import { CLASSES, SKILLS, ATTRS, ATTR_ICON, ORIGINS, AURAS, MARKS, TREES, TREE_NEED, START_PTS, QUESTS, NPCS, LANTERNS, LORE, RAR, SLOTS, SLOT_ICON, BAG, MAT_ICON, MAX_LVL, xpFor, itemStat, itemValue, reinforceCost, POTION_PRICE, ENEMIES } from './data.js';
+import { CLASSES, SKILLS, ATTRS, ATTR_ICON, ORIGINS, AURAS, MARKS, TREES, TREE_NEED, START_PTS, QUESTS, NPCS, LANTERNS, LORE, RAR, SLOTS, SLOT_ICON, BAG, MAT_ICON, MAX_LVL, xpFor, itemStat, itemValue, reinforceCost, POTION_PRICE, ENEMIES, WARDROBE } from './data.js';
 import { t, lang, setLang } from './i18n.js';
 import { sfx, initAudio, setAudio, speak } from './audio.js';
 import { net } from './net.js';
@@ -204,12 +204,13 @@ function event(ev) { const e = $('event'); e.classList.toggle('hidden', !ev || e
 
 // ============ panels ============
 export function open(name, arg) { if (!G.me) return; if (panel === name && arg === undefined) { closePanel(); return; } panel = name; panelArg = arg; sel = null; $('panel').classList.remove('hidden'); G.input.x = G.input.y = 0; G.input.btn = false; render(); }
-export function closePanel() { const was = panel; panel = null; $('panel').classList.add('hidden'); if (was === 'trade' && G.trade) GM.tradeCancel(); }
+export function closePanel() { const was = panel; panel = null; $('panel').classList.add('hidden'); G.fitting = false; if (was === 'wardrobe' && G.me && G.me.try) { G.me.try = null; GM.wear(); } if (was === 'trade' && G.trade) GM.tradeCancel(); }
 // the trade window follows G.trade: opens when a trade starts (or someone asks), refreshes on every change, closes when it ends
 function showTrade() { if (!G.me) return; if (G.trade) { if (panel !== 'trade') { panel = 'trade'; panelArg = undefined; sel = null; $('panel').classList.remove('hidden'); G.input.x = G.input.y = 0; G.input.btn = false; } render(); } else if (panel === 'trade') closePanel(); }
 export const panelOpen = () => !!panel;
 function render() {
   const P = $('panel'); P.innerHTML = ''; const body = h('div', { class: 'pbody' });
+  P.classList.toggle('side', panel === 'wardrobe'); G.fitting = panel === 'wardrobe';
   const win = h('div', { class: 'win w-' + panel }, h('button', { class: 'x', onclick: closePanel }, '✕'), body); P.append(win); P.onclick = e => { if (e.target === P) closePanel(); };
   VIEWS[panel](body, panelArg);
 }
@@ -256,6 +257,17 @@ const VIEWS = {
       h('div', { class: 'row chatrow' }, h('input', { id: 'chatin', maxlength: 80, placeholder: t('chat.type'), autocomplete: 'off', onkeydown: e => { e.stopPropagation(); if (e.key === 'Enter') send(); else if (e.key === 'Escape') closePanel(); } }), btn(t('chat.send'), send, 'gold')),
       h('div', { class: 'chathist' }, chatHist.length ? chatHist.slice(-12).map(m => h('div', { class: 'cl' + (m.mine ? ' me' : '') }, h('b', { style: 'color:' + hex(m.color || 0xffffff) }, m.name + ': '), m.text)) : h('small', { class: 'hint' }, t(G.others.size ? 'chat.empty' : 'chat.alone'))));
     if (!touch) setTimeout(() => { const i = $('chatin'); if (i) i.focus(); }, 30);
+  },
+  // Ilse's wardrobe: try anything on for free, pay once for what you keep, and change back whenever you like
+  wardrobe(b) {
+    const me = G.me, c = me.c, own = c.ward || (c.ward = []), KEY = { outfit: 'o', hat: 'h', cape: 'c' }, T = me.try || (me.try = { o: '', h: '', c: '', ...(c.look || {}), col: c.color });
+    const has = (slot, id, price) => !price || own.includes(slot + ':' + id), slots = ['outfit', 'hat', 'cape'], price = slot => { const e = WARDROBE[slot].find(x => x[0] === T[KEY[slot]]); return e && !has(slot, e[0], e[1]) ? e[1] : 0; }, total = slots.reduce((a, s) => a + price(s), 0);
+    b.append(title(t('wd.title')), h('p', { class: 'hint' }, t('wd.hint')));
+    for (const slot of slots) b.append(h('h3', null, t('wd.' + slot)), h('div', { class: 'wrow' }, WARDROBE[slot].filter(([id]) => !(slot === 'outfit' && id === c.cls)).map(([id, pr]) => h('button', { class: 'chip wd' + (T[KEY[slot]] === id ? ' on' : ''), onclick: () => { sfx('equip'); T[KEY[slot]] = id; GM.wear(); render(); } }, t('wd.' + slot[0] + '.' + (id || 'none')), has(slot, id, pr) ? null : h('em', null, ' ' + pr + ' 🪙')))));
+    b.append(h('h3', null, t('wd.color')), h('div', { class: 'row wcol' }, WARDROBE.color.map(col => h('button', { class: 'sw' + (T.col === col ? ' on' : ''), style: 'background:' + hex(col), onclick: () => { sfx('click'); T.col = col; GM.wear(); render(); } }))));
+    b.append(h('div', { class: 'row' }, btn(t('wd.undo'), () => closePanel()), btn(total ? t('wd.buy', total) : t('wd.wear'), () => {
+      if (c.gold < total) { sfx('deny'); toast(t('wd.poor', total - c.gold)); return; } c.gold -= total; for (const s of slots) { const id = T[KEY[s]], e = WARDROBE[s].find(x => x[0] === id); if (e && !has(s, id, e[1])) own.push(s + ':' + id); }
+      c.look = { o: T.o, h: T.h, c: T.c }; c.color = T.col; me.try = null; GM.wear(); sfx(total ? 'coin' : 'equip'); R.saveStore(); closePanel(); toast('🪞 ' + t('wd.done'), 'gold'); }, 'gold big')), h('small', { class: 'hint' }, '🪙 ' + c.gold));
   },
   confirm(b, a) { b.append(h('p', { class: 'say' }, a.text), h('div', { class: 'row' }, btn(a.no, () => { closePanel(); a.cb(false); }, 'ghost'), btn(a.yes, () => { closePanel(); a.cb(true); }, 'gold big'))); },
   bag(b) {
@@ -364,6 +376,7 @@ const VIEWS = {
     const opts = h('div', { class: 'opts' });
     for (const { id, st } of R.npcQuests(npc)) opts.append(h('button', { class: 'opt ' + st, onclick: () => { sfx('click'); open('dialog', { npc, q: id }); } }, h('b', null, st === 'ready' || st === 'told' ? '?' : st === 'avail' ? '!' : '…'), (st === 'told' ? t('q.told') + ': ' : '') + (QUESTS[id].coop ? '👥 ' : '') + t('q.' + id + '.name'), h('em', null, t('lvl') + ' ' + QUESTS[id].lvl)));
     if (npc === 'roos' && c.quests.c1 && !R.isReady('c1') && !(G.ev && G.ev.s === 'run')) opts.append(h('button', { class: 'opt gold', onclick: () => { GM.startDefend(); closePanel(); } }, h('b', null, '📯'), t('ev.start')));
+    if (NPCS[npc].wardrobe) opts.append(h('button', { class: 'opt gold', onclick: () => { sfx('equip'); open('wardrobe'); } }, h('b', null, ic('shiny-purse')), t('wd.open')));
     if (npc === 'fenna') opts.append(h('button', { class: 'opt gold', onclick: () => { sfx('click'); speak(npc); open('dialog', { npc, hi: a.hi, v: 'say', text: '“' + ST.guide() + '”' }); } }, h('b', null, '🧭'), t('gd.opt')));
     if (npc === 'mara' && CO.choice('verdict')) opts.append(h('button', { class: 'opt', onclick: () => { sfx('click'); open('dialog', { npc, hi: a.hi, v: 'say', text: t('mo.mara', t('npc.' + CO.culprit())) + ' ' + t('mo.' + CO.culprit()) }); } }, h('b', null, ic('padlock')), t('mo.opt')));
     if (npc === 'mara' && ST.verdictOpen()) opts.append(h('button', { class: 'opt gold', onclick: () => { sfx('click'); open('dialog', { npc, hi: a.hi, v: 'rk' }); } }, h('b', null, ic('padlock')), t('rk.opt')));

@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { G } from './state.js';
 import { LANTERNS, REGIONS, PLACES, QUESTS } from './data.js';
 import { height, glowSprite, M, GEO } from './world.js';
-import { kit, brazier } from './seasons.js';
+import { kit, brazier, stall } from './seasons.js';
 import * as CO from './company.js';
 
 // ---------------- what the threads leave behind ----------------
@@ -16,7 +16,12 @@ export function build(W) {
   const mk = (id, fn) => { const g = groups[id] = W.group(id), K = kit(W, g); fn(K); K.done(); W.endGroup(); return g; };
   // always there: the Lanternwrights' cold forge in the Hollow
   W.show(mk('base', K => { const [x, z] = FORGE, y = height(x, z); K.put(K.ST, GEO.box, 0x8a8a94, null, M(x, y + .35, z, 1.5, .7, 1.1, .4)); K.put(K.IR, GEO.box, 0x3a3a42, null, M(x, y + .86, z, 1.1, .3, .46, .4)); K.put(K.IR, GEO.cone, 0x3a3a42, null, M(x + .66, y + .88, z - .28, .3, .6, .3, .4, 0, -Math.PI / 2));
-    for (let i = 0; i < 5; i++) K.put(K.ST, GEO.rock, 0x7c7c88, null, M(x - 1.6 + Math.sin(i * 1.4) * .7, y + .25, z + 1.3 + Math.cos(i * 1.4) * .6, .7 - i * .08, .5, .6, i)); K.W.addCol(x, z, .9); }), true);
+    for (let i = 0; i < 5; i++) K.put(K.ST, GEO.rock, 0x7c7c88, null, M(x - 1.6 + Math.sin(i * 1.4) * .7, y + .25, z + 1.3 + Math.cos(i * 1.4) * .6, .7 - i * .08, .5, .6, i)); K.W.addCol(x, z, .9);
+    // Ilse's stall: bolts of cloth on the counter, a rail of clothes and a looking glass
+    { const sx = -14.9, sz = -7.7, ry = 1.09, P = M(sx, height(sx, sz), sz, 1, 1, 1, ry); stall(K, sx, sz, ry, 0xc46a8a, 0xf4efe2, [0x8e44ad, 0x2980b9, 0xc0392b, 0xf1c40f]);
+      for (const s of [-1, 1]) K.put(K.WD, GEO.cyl, 0x4a3b2c, P, M(2.3, .9, s * .7, .07, 1.8, .07)); K.put(K.WD, GEO.cyl, 0x4a3b2c, P, M(2.3, 1.78, 0, .05, 1.5, .05, 0, Math.PI / 2));
+      [0xb02a26, 0x2a5a9a, 0x2f6a3a, 0xeeeae0, 0x6a2a8a].forEach((c, i) => K.put(K.CL, GEO.box, c, P, M(2.3, 1.22, -.52 + i * .26, .5, 1.02, .06)));
+      K.put(K.WD, GEO.box, 0x6b5a48, P, M(-2.2, 1, .1, .7, 1.9, .08, .5)); K.put(K.IR, GEO.box, 0xcfe0ea, P, M(-2.18, 1.05, .15, .56, 1.6, .03, .5)); K.W.addBox(sx + Math.cos(ry) * 2.3, sz - Math.sin(ry) * 2.3, .35, .8, ry, height(sx, sz) + 1.9); } }), true);
   // t1: a cairn for Sir Aldric on Stormcrest, with moonpetals and a light that does not go out
   mk('t1', K => { const [x, z] = CAIRN, y = height(x, z); for (let i = 0; i < 9; i++) { const r = i < 5 ? .62 : i < 8 ? .34 : 0, a = i * 1.26, s = i < 5 ? .7 : i < 8 ? .56 : .44; K.put(K.ST, GEO.rock, [0xb8b8c4, 0xa8a8b6, 0xc6c6d0][i % 3], null, M(x + Math.sin(a) * r, y + (i < 5 ? .22 : i < 8 ? .62 : .98), z + Math.cos(a) * r, s, s * .7, s, a)); }
     for (let i = 0; i < 6; i++) K.put(K.CL, GEO.blob, 0xbfd8ff, null, M(x + Math.sin(i * 1.05) * 1.15, y + .12, z + Math.cos(i * 1.05) * 1.15, .2, .14, .2, i)); K.glow(0xffe2a0, null, M(x, y + 1.32, z, .14, .22, .14), GEO.sph); K.fire(x, y + 1.4, z, 1.6); K.lamp(x, y + 1.4, z, 5); K.W.addCol(x, z, .8); });

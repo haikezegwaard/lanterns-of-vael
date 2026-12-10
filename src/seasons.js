@@ -56,7 +56,7 @@ export function kit(W, g) {
   return K;
 }
 // ---- pieces ----
-const stall = (K, x, z, ry, c1, c2, goods, trim) => { const { WD, CL: PL, put, W } = K, P = M(x, height(x, z), z, 1, 1, 1, ry);
+export const stall = (K, x, z, ry, c1, c2, goods, trim) => { const { WD, CL: PL, put, W } = K, P = M(x, height(x, z), z, 1, 1, 1, ry);
   put(WD, GEO.box, Wl, P, M(0, .5, 0, 2.7, 1, 1.15)); put(WD, GEO.box, Wp, P, M(0, 1.03, 0, 2.9, .07, 1.35)); for (const sx of [-1, 1]) for (const sz of [-1, 1]) put(WD, GEO.cyl, Wd, P, M(sx * 1.32, 1.25, sz * .62, .11, 2.5, .11));
   for (let i = 0; i < 8; i++) { put(PL, GEO.box, i % 2 ? c1 : c2, P, M(-1.4 + (i + .5) * .35, 2.62, .05, .35, .05, 1.75, 0, .2)); put(PL, GEO.tri, i % 2 ? c1 : c2, P, M(-1.4 + (i + .5) * .35, 2.44, .92, .35, .22, .02, 0, 0, Math.PI)); }
   put(WD, GEO.box, Wd, P, M(0, 2.5, -.62, 2.8, .08, .08)); put(WD, GEO.box, Wd, P, M(0, 2.5, .62, 2.8, .08, .08));
