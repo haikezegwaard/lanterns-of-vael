@@ -48,6 +48,8 @@ To add a season or festival: add an entry to `SEASONS` or `FESTIVALS`, a functio
 | `src/rpg.js` | Stats, items, loot, quests, saves |
 | `src/ui.js`, `static/style.css` | HUD, menus, touch controls |
 | `docs/` | The built site that GitHub Pages serves |
+| `tests/` | Headless play-through, co-op, chronicle, season and sound checks (how to run them: `AGENTS.md`) |
+| `AGENTS.md` | Handover for the next developer or coding agent: what the owner wants, how to build, test and hand over, what is open |
 
 ## Extending the map
 1. Add a place to `PLACES`/`REGIONS` and a road to `PATHS` in `src/data.js`; shape its terrain in `height()` in `src/world.js`.
