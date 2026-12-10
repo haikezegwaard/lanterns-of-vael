@@ -1,0 +1,287 @@
+// Characters, creatures and props. Everything is assembled from simple shapes on a jointed rig,
+// dressed with the procedural cloth / leather / metal / fur / bark textures, and animated by blending joint poses.
+import * as THREE from 'three';
+import { G } from './state.js';
+import { GEO, glowSprite, TEX, rockGeo, boxUV } from './world.js';
+import { lerp } from './util.js';
+import * as CH from './chars.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+
+const mats = new Map(), caps = new Map();
+let inited = false;
+function mat(tex, color = 0xffffff, rough = .85, metal = 0, extra) {
+  if (!inited) { inited = true; for (const [k, r] of [['cloth', 3], ['leather', 2], ['metal', 2], ['chain', 2.5], ['fur', 2]]) for (const t of [TEX[k].map, TEX[k].normalMap]) t.repeat.set(r, r); }
+  const key = tex + '|' + color + '|' + rough + '|' + metal + (extra ? '|x' : ''); let m = mats.get(key);
+  if (!m) { const T = tex && TEX[tex], hi = G.Q.high; m = new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal * (hi ? 1 : .25), map: T ? T.map : null, normalMap: T && hi ? T.normalMap : null, ...extra }); mats.set(key, m); }
+  return m;
+}
+const bas = hex => { const k = 'b' + hex; let m = mats.get(k); if (!m) mats.set(k, m = new THREE.MeshBasicMaterial({ color: hex })); return m; };
+const CAP = (r, len) => { const k = r + '_' + len; let g = caps.get(k); if (!g) caps.set(k, g = new THREE.CapsuleGeometry(r, len, 4, 9)); return g; };
+function P(parent, geo, m, x, y, z, sx = 1, sy = sx, sz = sx) { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; parent.add(o); return o; }
+const WING = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, .55, .12, .1, .5, -.25, .05, .55, .12, .1, 1.15, .02, 0, .5, -.25, .05, .5, -.25, .05, 1.15, .02, 0, .85, -.4, 0], 3)); WING.computeVertexNormals();
+const BOW = new THREE.TorusGeometry(.55, .018, 5, 14, 2.2).rotateZ(-1.1), CLOAK = new THREE.CylinderGeometry(.23, .42, 1.2, 12, 3, true, Math.PI - 1, 2).translate(0, -.6, 0), ROBE = new THREE.CylinderGeometry(.19, .36, .95, 14, 1);
+const shadowMat = new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: .3, depthWrite: false }), shadowGeo = new THREE.CircleGeometry(.5, 16).rotateX(-Math.PI / 2);
+function ground(root, s) { if (G.Q.shadows) return; const m = new THREE.Mesh(shadowGeo, shadowMat); m.position.y = .06; m.scale.setScalar(s); m.renderOrder = 1; m.userData.keep = 1; root.add(m); }
+// --- draw-call reduction: bake a model's many small parts into one mesh per material ---
+const _im = new THREE.Matrix4();
+function bakeGeo(mesh, inv) {
+  let g = mesh.geometry; g = g.index ? g.toNonIndexed() : g.clone(); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+  if (!g.attributes.normal) g.computeVertexNormals(); if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+  return g.applyMatrix4(_im.multiplyMatrices(inv, mesh.matrixWorld));
+}
+// animated models: parts stay attached to their joint (rigid skinning), so a whole character is ~6 draw calls instead of ~45
+function skinify(root) {
+  root.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), meshes = [], bones = [], by = new Map();
+  root.traverse(o => { if (o.isMesh && !o.userData.keep && !o.userData.spin) meshes.push(o); }); if (meshes.length < 3) return;
+  for (const m of meshes) {
+    let bi = bones.indexOf(m.parent); if (bi < 0) { bi = bones.length; bones.push(m.parent); }
+    const g = bakeGeo(m, inv), n = g.attributes.position.count, si = new Uint16Array(n * 4), sw = new Float32Array(n * 4); for (let i = 0; i < n; i++) { si[i * 4] = bi; sw[i * 4] = 1; }
+    g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); let a = by.get(m.material); if (!a) by.set(m.material, a = []); a.push(g);
+  }
+  for (const m of meshes) m.parent.remove(m);
+  const ms = [...by.keys()], sk = new THREE.SkinnedMesh(mergeGeometries(ms.map(k => mergeGeometries(by.get(k))), true), ms); sk.castShadow = true; sk.geometry.computeBoundingSphere(); sk.geometry.boundingSphere.radius *= 1.7; root.add(sk); sk.bind(new THREE.Skeleton(bones), new THREE.Matrix4());
+}
+// static props: one mesh per material
+function compact(root) {
+  root.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), meshes = [], by = new Map(); root.traverse(o => { if (o.isMesh) meshes.push(o); });
+  for (const m of meshes) { let a = by.get(m.material); if (!a) by.set(m.material, a = []); a.push(bakeGeo(m, inv)); } for (const m of meshes) m.parent.remove(m);
+  for (const [mt, gs] of by) { const m = new THREE.Mesh(mergeGeometries(gs), mt); m.castShadow = true; root.children.unshift(m); m.parent = root; }
+  return root;
+}
+const muted = c => new THREE.Color(c).lerp(new THREE.Color(0x6a655c), .38).multiplyScalar(.82).getHex();
+const SKINS = [0xd8a680, 0xc99270, 0xe0b490, 0xb9805c];
+
+// ---------- humanoids ----------
+// look -> rigged model (chars.js) and how it is dressed; anything missing falls back to the hand-built figure below
+const RIG = {
+  warrior: ['paladin'], ranger: ['erika'], mage: ['ganfaul', { orb: 1 }], druid: ['akai', { tint: 0xdcecd0, orb: 1 }],
+  elder: ['girl', { tint: 0xe2dcec, scale: .98 }], herbal: ['girl', { tint: 0xe0f0d8 }], child: ['girl', { tint: 0xffeef2 }],
+  smith: ['man', { tint: 0xe8d6c8, scale: 1.06 }], farmer: ['man', { tint: 0xf6eed2 }], scholar: ['man', { tint: 0xdde2f2, scale: .95 }], guard: ['guard'],
+  hollow: ['nightshade', { tint: 0xb4a8cc, melee: 'swipe' }], warden: ['dreyar', { tint: 0xb0a4b8, emissive: 0x16040a, sword: 0xff4a6a }], thorn: ['pumpkin', { tint: 0xa8c886 }],
+};
+const PLAYER = { warrior: 1, ranger: 1, mage: 1, druid: 1 }, _c1 = new THREE.Color(), _c2 = new THREE.Color();
+function rigged(o, [key, r = {}]) {
+  let tint = r.tint; if (PLAYER[o.look] && o.color !== undefined) tint = _c1.set(r.tint ?? 0xffffff).lerp(_c2.set(o.color).lerp(new THREE.Color(0xffffff), .35), .3).getHex();
+  const root = CH.makeChar(key, { tint, emissive: r.emissive, scale: (o.scale || 1) * (r.scale || 1), melee: r.melee }), g = root.userData.grip;
+  if (g && r.sword) { // the Gloomwarden's blade
+    const steel = mat('metal', 0x565262, .5, .9); P(g, GEO.box, steel, 0, .62, 0, .085, 1.15, .022); P(g, GEO.box, steel, 0, .04, 0, .3, .05, .05); P(g, GEO.cyl, mat('leather', 0x2a262c, .8), 0, -.07, 0, .035, .2, .035);
+    P(g, GEO.box, bas(r.sword), 0, .62, 0, .03, 1.1, .026); const gl = glowSprite(r.sword, 1.3, .5); gl.position.y = .7; g.add(gl);
+  }
+  if (g && r.orb) { const gl = glowSprite(o.color ?? 0xb48cff, .42, .55); gl.position.y = .02; g.add(gl); }
+  ground(root, 1.1);
+  return root;
+}
+export function makeHumanoid(o) {
+  const rig = RIG[o.look]; if (rig && CH.hasChar(rig[0])) return rigged(o, rig);
+  const root = new THREE.Group(), body = new THREE.Group(), inner = new THREE.Group(); body.position.y = .9; inner.position.y = -.9; body.add(inner); root.add(body);
+  const J = {}, j = (n, p, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); p.add(g); return J[n] = g; };
+  j('hips', inner, 0, .96, 0); j('spine', J.hips, 0, .1, 0); j('chest', J.spine, 0, .2, 0); j('neck', J.chest, 0, .3, 0); j('head', J.neck, 0, .08, 0);
+  for (const [s, n] of [[-1, 'L'], [1, 'R']]) { j('sh' + n, J.chest, s * .2, .22, 0); j('el' + n, J['sh' + n], 0, -.29, 0); j('ha' + n, J['el' + n], 0, -.26, 0); j('hip' + n, J.hips, s * .095, -.04, 0); j('kn' + n, J['hip' + n], 0, -.45, 0); j('ft' + n, J['kn' + n], 0, -.42, 0); }
+  const look = o.look, dark = look === 'hollow' || look === 'warden', tree = look === 'thorn', col = muted(o.color || 0x777777);
+  const robed = ['mage', 'elder', 'scholar', 'herbal'].includes(look), mail = look === 'warrior' || look === 'guard';
+  const barkM = mat('bark', 0xc8beb0, .95), skin = tree ? barkM : dark ? mat(null, 0x14121a, .8) : mat(null, o.skin || SKINS[(o.color || 0) % 4], .7);
+  const cloth = tree ? barkM : mat('cloth', dark ? 0x2a2630 : col, .95), cloth2 = mat('cloth', dark ? 0x1c1a22 : 0x4a4338, .95), leather = tree ? barkM : mat('leather', dark ? 0x2a262c : 0x5c4632, .8), leatherD = tree ? barkM : mat('leather', dark ? 0x1c1a1e : 0x3a2c20, .8);
+  const steel = mat('metal', dark ? 0x565262 : 0xc2c6cc, dark ? .55 : .4, .9), chain = mat('chain', dark ? 0x4a4656 : 0x9a9ea6, .5, .8), wood = mat('wood', 0xe6dccb, .85), fur = mat('fur', 0x7a6a55, 1);
+  const torso = mail ? chain : dark ? steel : look === 'ranger' || look === 'smith' ? leather : cloth, sleeve = mail ? chain : dark ? chain : look === 'smith' ? skin : cloth, fore = mail || dark ? steel : look === 'ranger' ? leatherD : robed ? cloth : look === 'smith' || look === 'farmer' ? skin : cloth;
+  // body
+  P(J.hips, GEO.sph, robed ? cloth : leather, 0, -.02, 0, .34, .26, .25); P(J.spine, CAP(.125, .12), torso, 0, .08, 0, 1.2, 1, .92); P(J.chest, GEO.sph, torso, 0, .1, .005, .44, .4, .29); P(J.neck, GEO.cyl, skin, 0, .02, 0, .1, .12, .1);
+  if (!tree) P(J.spine, GEO.cyl, leatherD, 0, .01, 0, .32, .06, .25);
+  for (const n of ['L', 'R']) {
+    P(J['sh' + n], CAP(.055, .2), sleeve, 0, -.15, 0); P(J['el' + n], CAP(robed ? .062 : .047, .17), fore, 0, -.13, 0); P(J['ha' + n], GEO.sph, skin, 0, -.05, 0, .085, .11, .06);
+    P(J['hip' + n], CAP(.085, .27), robed ? cloth : mail || dark ? chain : leatherD, 0, -.22, 0); P(J['kn' + n], CAP(.063, .25), mail || dark ? steel : leather, 0, -.2, 0); P(J['ft' + n], GEO.box, leatherD, 0, -.03, .055, .1, .09, .27);
+  }
+  const H = J.head; P(H, GEO.sph, skin, 0, .1, 0, .2, .245, .22);
+  if (!tree) { P(H, GEO.box, skin, 0, .075, .11, .03, .055, .04); const e = dark ? bas(look === 'warden' ? 0xff4a6a : 0x9a7aff) : mat(null, 0x1a1410, .5); P(H, GEO.sph, e, -.045, .115, .098, dark ? .035 : .024); P(H, GEO.sph, e, .045, .115, .098, dark ? .035 : .024); }
+  const hair = c => P(H, GEO.sph, mat('fur', c, 1), 0, .135, -.02, .215, .2, .235), beard = c => { const b = P(H, GEO.cone, mat('fur', c, 1), 0, -.03, .075, .15, .22, .1); b.rotation.x = Math.PI; };
+  const hood = m => { P(H, GEO.sph, m, 0, .11, -.035, .27, .3, .285); P(J.neck, GEO.sph, m, 0, .0, -.02, .36, .18, .3); };
+  const helm = horns => { P(H, GEO.sph, steel, 0, .15, -.005, .236, .215, .255); P(H, GEO.cyl, steel, 0, .1, 0, .245, .035, .262); P(H, GEO.box, steel, 0, .075, .125, .03, .12, .02); if (horns) for (const s of [-1, 1]) { const h1 = P(H, GEO.cone, mat(null, 0xd8ccb0, .6), s * .15, .2, 0, .06, .2, .06); h1.rotation.z = -s * 1.05; const h2 = P(H, GEO.cone, mat(null, 0xd8ccb0, .6), s * .235, .29, 0, .04, .16, .04); h2.rotation.z = -s * .25; } };
+  const wep = j('wep', J.haR, 0, -.06, .03);
+  const sword = (len, edge) => { P(wep, GEO.box, steel, 0, 0, len / 2 + .08, .05, .014, len); const tip = P(wep, GEO.cone, steel, 0, 0, len + .13, .05, .1, .014); tip.rotation.x = Math.PI / 2; P(wep, GEO.box, steel, 0, 0, .07, .24, .035, .04); const g = P(wep, GEO.cyl, leatherD, 0, 0, -.03, .035, .17, .035); g.rotation.x = Math.PI / 2; P(wep, GEO.sph, steel, 0, 0, -.13, .055); if (edge) P(wep, GEO.box, bas(edge), 0, 0, len / 2 + .08, .012, .02, len * .92); };
+  const staff = orb => { const s = P(wep, GEO.cyl, wood, 0, .38, 0, .045, 1.95, .045); s.rotation.z = .02; P(wep, GEO.sph, wood, 0, 1.36, 0, .09, .07, .09); if (orb) { const c = P(wep, GEO.oct, bas(orb), 0, 1.5, 0, .1, .2, .1); c.userData.spin = 1; const g = glowSprite(orb, 1.3, .7); g.position.y = 1.5; wep.add(g); } };
+  const cloak = (m, len = 1) => { const c = j('cloak', J.chest, 0, .2, -.02); const mm = mat('cloth', m, .95, 0, { side: THREE.DoubleSide }); P(c, CLOAK, mm, 0, 0, 0, 1, len, 1); return c; };
+  if (robed) { P(J.hips, ROBE, cloth, 0, -.5, 0); P(J.spine, GEO.cyl, leatherD, 0, .0, 0, .33, .07, .27); }
+  if (look === 'warrior') {
+    helm(true); P(J.chest, GEO.sph, steel, 0, .1, .03, .43, .38, .27); P(J.neck, GEO.sph, fur, 0, -.01, -.02, .42, .16, .34); P(J.spine, GEO.box, cloth, 0, -.28, .135, .22, .62, .03);
+    for (const n of ['L', 'R']) { P(J['sh' + n], GEO.sph, steel, 0, .0, 0, .2, .16, .2); P(J['hip' + n], GEO.box, leather, 0, -.12, .0, .2, .3, .22); }
+    sword(.88); const sh = j('shield', J.elL, -.085, -.12, .02); const d = P(sh, GEO.cyl, wood, 0, 0, 0, .86, .05, .86); d.rotation.z = Math.PI / 2; const rim = P(sh, new THREE.TorusGeometry(.43, .022, 6, 20), steel, 0, 0, 0); rim.rotation.y = Math.PI / 2; P(sh, GEO.sph, steel, -.04, 0, 0, .1, .2, .2); const pt = P(sh, GEO.cyl, cloth, -.03, 0, 0, .6, .01, .6); pt.rotation.z = Math.PI / 2;
+  } else if (look === 'ranger') {
+    hood(cloth); cloak(col); P(J.chest, GEO.box, leatherD, .06, .1, .0, .06, .5, .34).rotation.z = .5; const q = P(J.chest, GEO.cyl, leatherD, .1, .12, -.18, .1, .5, .1); q.rotation.z = -.35; for (let i = 0; i < 3; i++) P(J.chest, GEO.cyl, wood, .19 + i * .02, .42, -.18 + (i - 1) * .02, .012, .2, .012).rotation.z = -.35;
+    const bow = j('bow', J.haL, 0, -.06, .04); P(bow, BOW, wood, 0, 0, 0).rotation.y = Math.PI / 2; P(bow, GEO.cyl, mat(null, 0xe8e0d0, .6), 0, 0, -.1, .006, .98, .006);
+  } else if (look === 'mage') { hood(cloth); P(J.chest, GEO.box, cloth2, 0, .0, .14, .1, .5, .02); staff(o.orb || 0x8fd0ff); }
+  else if (look === 'druid') {
+    hair(0x4a3a28); P(J.neck, GEO.sph, fur, 0, 0, -.02, .5, .2, .4); for (const n of ['L', 'R']) P(J['sh' + n], GEO.sph, fur, 0, .0, 0, .2, .17, .2); P(J.hips, GEO.cyl, cloth, 0, -.16, 0, .37, .3, .29);
+    for (const s of [-1, 1]) { const a = P(H, GEO.cyl, mat(null, 0xd8ccb0, .7), s * .13, .32, 0, .018, .26, .018); a.rotation.z = -s * .6; const b = P(H, GEO.cyl, mat(null, 0xd8ccb0, .7), s * .22, .4, 0, .014, .15, .014); b.rotation.z = -s * 1.3; const c = P(H, GEO.cyl, mat(null, 0xd8ccb0, .7), s * .17, .43, .0, .012, .13, .012); c.rotation.z = s * .15; }
+    staff(o.orb || 0x9dff8a);
+  } else if (look === 'elder') { hair(0xe4e4e8); beard(0xe4e4e8); staff(0xffd27a); }
+  else if (look === 'smith') { P(J.spine, GEO.box, leatherD, 0, -.12, .13, .3, .75, .03); beard(0x3a2a1c); P(wep, GEO.cyl, wood, 0, 0, .18, .025, .4, .025).rotation.x = Math.PI / 2; P(wep, GEO.box, steel, 0, 0, .4, .2, .09, .09); }
+  else if (look === 'herbal') { hood(cloth2); P(J.elL, GEO.cyl, wood, 0, -.32, .08, .24, .13, .24); }
+  else if (look === 'child') hair(0x5a3a22);
+  else if (look === 'farmer') { P(H, GEO.cyl, mat('thatch', 0xfff0c8, 1), 0, .22, 0, .56, .02, .56); P(H, GEO.sph, mat('thatch', 0xfff0c8, 1), 0, .23, 0, .26, .18, .27); P(wep, GEO.cyl, wood, 0, .35, 0, .03, 1.9, .03); for (let i = -1; i <= 1; i++) P(wep, GEO.cyl, steel, i * .06, 1.42, 0, .012, .28, .012); }
+  else if (look === 'guard') { helm(false); P(J.spine, GEO.box, cloth, 0, -.2, .135, .24, .78, .03); for (const n of ['L', 'R']) P(J['sh' + n], GEO.sph, steel, 0, .0, 0, .19, .15, .19); P(wep, GEO.cyl, wood, 0, .45, 0, .03, 2.4, .03); P(wep, GEO.cone, steel, 0, 1.78, 0, .07, .3, .03); }
+  else if (look === 'scholar') { hair(0x55555c); P(J.haL, GEO.box, mat('leather', 0x6a2c2c, .7), 0, -.1, .08, .2, .05, .27); }
+  else if (dark) {
+    helm(true); cloak(0x1a161e, look === 'warden' ? 1.1 : .9); for (const n of ['L', 'R']) { const s = P(J['sh' + n], GEO.cone, steel, 0, .06, 0, .22, .24, .22); s.rotation.z = n === 'L' ? .3 : -.3; }
+    if (look === 'warden') { for (let i = 0; i < 5; i++) { const a = (i - 2) * .5, s = P(H, GEO.cone, steel, Math.sin(a) * .16, .33, Math.cos(a) * .1 - .03, .04, .16, .04); s.rotation.z = -Math.sin(a) * .5; } P(J.chest, GEO.sph, bas(0xff4a6a), 0, .1, .135, .09); const g = glowSprite(0xff4a6a, .9, .8); g.position.set(0, .1, .16); J.chest.add(g); sword(1.25, 0xff4a6a); } else sword(.85, 0x9a7aff);
+  } else if (tree) {
+    for (const [x, y, z, rz, len] of [[-.1, .24, 0, .5, .34], [.11, .25, 0, -.45, .4], [0, .27, -.03, .05, .3], [-.17, .2, .02, 1.1, .2], [.18, .21, .02, -1.2, .22]]) { const b = P(H, GEO.cyl, barkM, x, y, z, .03, len, .03); b.rotation.z = rz; }
+    const lm = mat(null, 0xffffff, .85, 0, { map: TEX.leaf, alphaTest: .4, side: THREE.DoubleSide }), pg = new THREE.PlaneGeometry(1, 1);
+    for (const [p, x, y, z, s] of [[H, 0, .42, 0, .5], [H, .15, .35, .05, .4], [J.shL, 0, .08, 0, .5], [J.shR, 0, .08, 0, .5], [J.chest, 0, .2, -.15, .6], [J.elL, 0, -.1, 0, .35], [J.elR, 0, -.1, 0, .35]]) { const l = P(p, pg, lm, x, y, z, s); l.rotation.set(x * 9, y * 7, z * 5 + s); l.castShadow = false; }
+    P(J.chest, GEO.sph, bas(0x9dff6a), 0, .08, .13, .07); const g = glowSprite(0x9dff6a, .8, .7); g.position.set(0, .08, .16); J.chest.add(g); for (const s of [-1, 1]) P(H, GEO.sph, bas(0xd8ff7a), s * .05, .11, .1, .035);
+    for (const n of ['L', 'R']) { const c = P(J['ha' + n], GEO.cone, barkM, 0, -.2, 0, .05, .3, .05); c.rotation.x = Math.PI; }
+  } else hair(0x5a4630);
+  skinify(root); ground(root, 1.1);
+  if (o.scale) root.scale.setScalar(o.scale);
+  const u = root.userData = { J, baseScale: o.scale || 1, phase: Math.random() * 6, t: Math.random() * 9, sp: 0, atkT: 0, atkKind: '', atkDur: .35, dead: 0, c: {}, tg: {} }, legAmp = robed ? .5 : 1, c = u.c, t = u.tg, spinners = []; root.traverse(x => { if (x.userData.spin) spinners.push(x); });
+  for (const k of ['hipLx', 'hipRx', 'knLx', 'knRx', 'shLx', 'shRx', 'shLz', 'shRz', 'elLx', 'elRx', 'spx', 'chy', 'hy', 'hpy', 'nk', 'clk']) c[k] = 0;
+  u.anim = (dt, s) => {
+    u.sp += ((s.moving ? 1 : 0) - u.sp) * Math.min(1, dt * 9); const k = u.sp, kl = k * legAmp; u.phase += dt * (2 + 9.2 * k); u.t += dt;
+    const sn = Math.sin(u.phase), cs = Math.cos(u.phase), br = Math.sin(u.t * 1.7); let rate = 15, spin = 0;
+    t.hipLx = -sn * .8 * kl; t.hipRx = sn * .8 * kl; t.knLx = Math.max(0, cs) * 1.25 * kl + .04; t.knRx = Math.max(0, -cs) * 1.25 * kl + .04;
+    t.shLx = sn * .65 * k; t.shRx = -sn * .65 * k; t.shLz = -.08; t.shRz = .08; t.elLx = -.2 - .6 * k - Math.max(0, -sn) * .25 * k; t.elRx = -.2 - .6 * k - Math.max(0, sn) * .25 * k;
+    t.spx = .03 + .14 * k + br * .012; t.chy = sn * .15 * k; t.hy = -sn * .1 * k; t.hpy = -Math.abs(cs) * .035 * k + br * .004; t.nk = -.06 * k; t.clk = .05 + .55 * k + sn * .06 * k;
+    if (u.atkT > 0) {
+      u.atkT -= dt / u.atkDur; const q = 1 - Math.max(0, u.atkT), K = u.atkKind; rate = 30;
+      if (K === 'melee') {
+        const w = Math.min(1, q / .28), st = q < .28 ? 0 : Math.min(1, (q - .28) / .26), e = 1 - (1 - st) ** 3, out = q > .6 ? (q - .6) / .4 : 0, kp = 1 - out;
+        t.shRx = lerp(lerp(lerp(-.4, -2.75, w), -.5, e), t.shRx, out); t.shRz = lerp(.3, -.4, e) * kp; t.elRx = lerp(lerp(lerp(-.4, -1.5, w), -.15, e), t.elRx, out); t.chy = lerp(lerp(lerp(0, .6, w), -.65, e), t.chy, out); t.spx += lerp(-.05, .28, e) * kp; t.shLx = lerp(t.shLx, -.5, kp); t.elLx = lerp(t.elLx, -1.1, kp);
+      } else if (K === 'shoot') { t.shLx = -1.52; t.elLx = -.06; t.shLz = -.12; t.shRx = -1.4; t.elRx = q < .45 ? -2.05 : -1.1; t.chy = .35; t.spx = .02; }
+      else if (K === 'cast') { const e = 1 - (1 - q) ** 2; t.shRx = lerp(-2.3, -1.3, e); t.elRx = -.3; t.shLx = -.7; t.elLx = -1; t.chy = lerp(.3, -.3, e); t.spx += .08; }
+      else if (K === 'spin') { spin = q * Math.PI * 4; t.shLz = -1.35; t.shRz = 1.35; t.shLx = t.shRx = -.2; t.elLx = t.elRx = -.1; }
+      else { const up = Math.sin(Math.min(1, q * 1.3) * Math.PI); t.shLx = t.shRx = lerp(-.6, -2.85, up); t.elLx = t.elRx = -.35; t.shLz = -.25; t.shRz = .25; t.spx -= .12 * up; }
+    }
+    if (s.block) { t.shLx = -1.2; t.elLx = -1.25; t.shLz = .35; }
+    if (s.roll > 0) { t.knLx = t.knRx = 1.9; t.hipLx = t.hipRx = -1.5; t.spx = .9; rate = 30; }
+    const a = Math.min(1, dt * rate); for (const key in t) c[key] += (t[key] - c[key]) * a;
+    J.hipL.rotation.x = c.hipLx; J.hipR.rotation.x = c.hipRx; J.knL.rotation.x = c.knLx; J.knR.rotation.x = c.knRx;
+    J.shL.rotation.set(c.shLx, 0, c.shLz); J.shR.rotation.set(c.shRx, 0, c.shRz); J.elL.rotation.x = c.elLx; J.elR.rotation.x = c.elRx;
+    J.spine.rotation.x = c.spx; J.chest.rotation.y = c.chy; J.hips.rotation.y = c.hy + spin; J.hips.position.y = .96 + c.hpy; J.neck.rotation.x = c.nk; if (J.cloak) J.cloak.rotation.x = c.clk;
+    u.dead += ((s.dead ? 1 : 0) - u.dead) * Math.min(1, dt * 6);
+    body.rotation.x = s.roll > 0 ? (1 - s.roll) * Math.PI * 2 : -u.dead * 1.5; body.position.y = s.roll > 0 ? .55 : lerp(.9, .17, u.dead);
+    for (const x of spinners) x.rotation.y += dt * 2;
+  };
+  u.attack = (kind = 'melee', dur = .42) => { u.atkT = 1; u.atkKind = kind; u.atkDur = dur; };
+  return root;
+}
+
+// ---------- creatures ----------
+function finish(root, u, scale, shadow) { skinify(root); ground(root, shadow); root.scale.setScalar(scale); u.baseScale = scale; u.atkT = 0; if (!u.attack) u.attack = () => { u.atkT = 1; }; root.userData = u; return root; }
+// a gloomling: a lump of living shadow around a trapped spark of light
+export function makeShade(d) {
+  const root = new THREE.Group(), b = new THREE.Group(), u = { phase: Math.random() * 6, dead: 0 }; root.add(b);
+  const m = mat(null, d.tint || 0x130d22, .32), lumps = [];
+  for (const [x, y, z, s] of [[0, .46, 0, 1.15], [.22, .62, -.1, .72], [-.24, .5, .12, .68], [.05, .86, .02, .6], [-.1, .3, -.25, .7]]) { const l = new THREE.Group(); l.position.set(x, y, z); l.scale.set(s, s * .85, s); b.add(l); P(l, GEO.blob, m, 0, 0, 0); l.userData.o = [x, y, z, s]; lumps.push(l); }
+  const eyeC = d.eye || 0xd9a8ff; for (const s of [-1, 1]) P(b, GEO.sph, bas(eyeC), s * .19, .62, .5, .16, .06, .06).rotation.z = s * .35;
+  P(b, GEO.sph, bas(0xfff0c8), 0, .5, 0, .2); const g = glowSprite(eyeC, 2.6, .35); g.position.y = .55; b.add(g);
+  const wisps = [0, 1, 2].map(i => { const w = new THREE.Group(); w.position.set((i - 1) * .22, .85, -.05); b.add(w); P(w, GEO.cone, m, 0, .27, 0, .16, .55, .16); return w; });
+  if (d.crown) for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283, s = P(b, GEO.cone, mat('bark', 0x8a9a80, .9), Math.sin(a) * .42, 1.05, Math.cos(a) * .42, .1, .5, .1); s.rotation.set(Math.cos(a) * .7, 0, -Math.sin(a) * .7); }
+  u.anim = (dt, s) => {
+    u.phase += dt * (s.moving ? 8 : 2.6); const p = u.phase; if (u.atkT > 0) u.atkT -= dt * 3; const a = Math.max(u.atkT, 0); u.dead += ((s.dead ? 1 : 0) - u.dead) * Math.min(1, dt * 6);
+    lumps.forEach((l, i) => { const o = l.userData.o, k = Math.sin(p + i * 1.7); l.position.set(o[0] + Math.sin(p * .7 + i) * .05, o[1] + k * .06, o[2] + Math.cos(p * .6 + i * 2) * .05 + (i ? 0 : a * .2)); l.scale.set(o[3] * (1 + k * .07), o[3] * .85 * (1 - k * .09), o[3] * (1 + k * .07)); });
+    wisps.forEach((w, i) => { w.rotation.z = Math.sin(p * .9 + i * 2) * .35; w.rotation.x = -.2 - (s.moving ? .5 : 0) + Math.cos(p * .7 + i) * .2; });
+    b.position.y = s.moving ? Math.abs(Math.sin(p * .5)) * .12 : 0; b.position.z = a * .55; b.scale.set(1 + u.dead * .5, 1 - u.dead * .8, 1 + u.dead * .5);
+  };
+  return finish(root, u, d.scale || 1, 1.5);
+}
+export function makeQuad(kind) {
+  const root = new THREE.Group(), b = new THREE.Group(), u = { phase: Math.random() * 6, sp: 0, dead: 0 }; root.add(b);
+  const C = { wolf: [0x8a8478, 0x5a554c, 1, .2, .78, .72], boar: [0x5a4434, 0x33261c, 1.05, .3, .7, .62], cat: [0xd8964e, 0xf0e2c8, .4, .16, .6, .6] }[kind], fur = mat('fur', C[0], 1), fur2 = mat('fur', C[1], 1), gi = C[3], len = C[4], hy = C[5], boar = kind === 'boar';
+  const tr = P(b, CAP(gi, len), fur, 0, hy, 0); tr.rotation.x = Math.PI / 2; P(b, GEO.sph, fur, 0, hy + .03, len * .42, gi * 2.5, gi * 2.6, gi * 2.9); P(b, GEO.sph, fur, 0, hy, -len * .45, gi * 2.3, gi * 2.3, gi * 2.6);
+  if (boar) P(b, GEO.box, fur2, 0, hy + gi + .03, 0, .08, .12, len + .3);
+  const neck = new THREE.Group(); neck.position.set(0, hy + (boar ? -.02 : .1), len * .55); b.add(neck); const nk = P(neck, CAP(gi * .62, .2), fur, 0, .06, .1); nk.rotation.x = boar ? 1.4 : .9;
+  const head = new THREE.Group(); head.position.set(0, boar ? .03 : .2, .27); neck.add(head); P(head, GEO.sph, fur, 0, 0, 0, gi * 1.75, gi * 1.6, gi * 2.1);
+  const sn = P(head, CAP(gi * (boar ? .42 : .3), boar ? .14 : .16), boar ? fur : fur2, 0, -.04, gi * 1.15); sn.rotation.x = Math.PI / 2; P(head, GEO.sph, mat(null, 0x15100c, .4), 0, -.03, gi * 1.15 + (boar ? .13 : .14), .06);
+  for (const s of [-1, 1]) {
+    const ear = P(head, GEO.cone, fur2, s * gi * .55, gi * .75, -.04, .08, .14, .05); ear.rotation.z = -s * .25;
+    P(head, GEO.sph, kind === 'cat' ? mat(null, 0x1a1a1a, .3) : bas(kind === 'wolf' ? 0xffd86a : 0xff8a4a), s * gi * .52, .04, gi * .78, .035);
+    if (boar) { const tk = P(head, GEO.cone, mat(null, 0xe8dcc0, .5), s * .1, -.07, gi * 1.2, .035, .16, .035); tk.rotation.set(.5, 0, -s * .5); }
+  }
+  const tail = new THREE.Group(); tail.position.set(0, hy + .05, -len * .5 - gi * .9); b.add(tail); const tl = P(tail, GEO.cone, fur2, 0, 0, boar ? -.08 : -.22, .1, boar ? .18 : .5, .1); tl.rotation.x = kind === 'cat' ? -.4 : -2;
+  const legs = [];
+  for (const [x, z] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) { const up = new THREE.Group(); up.position.set(x * gi * .75, hy - gi * .3, z * len * .43); b.add(up); const L = (hy - gi * .3) / 2; P(up, CAP(.06, L - .08), fur, 0, -L / 2, 0); const lo = new THREE.Group(); lo.position.y = -L; up.add(lo); P(lo, CAP(.042, L - .08), fur2, 0, -L / 2 + .02, 0); P(lo, GEO.sph, fur2, 0, -L + .04, .03, .1, .07, .14); legs.push([up, lo, z]); }
+  u.anim = (dt, s) => {
+    u.sp += ((s.moving ? 1 : 0) - u.sp) * Math.min(1, dt * 9); const k = u.sp; u.phase += dt * (2 + 12 * k); const p = u.phase; if (u.atkT > 0) u.atkT -= dt * 3; const a = Math.max(u.atkT, 0);
+    legs.forEach(([up, lo, z], i) => { const ph = p + (i === 0 || i === 3 ? 0 : Math.PI) + (z < 0 ? .4 : 0), sv = Math.sin(ph); up.rotation.x = -sv * .7 * k; lo.rotation.x = (z > 0 ? -1 : 1) * Math.max(0, Math.cos(ph)) * .9 * k; });
+    tail.rotation.y = Math.sin(p * .6) * .35; neck.rotation.x = Math.sin(p * 2) * .05 * k - a * .5 + Math.sin(p * .3) * .04; head.rotation.x = a * .6;
+    b.position.y = Math.abs(Math.sin(p)) * .05 * k; b.position.z = Math.sin(a * Math.PI) * .5;
+    u.dead += ((s.dead ? 1 : 0) - u.dead) * Math.min(1, dt * 6); b.rotation.z = u.dead * 1.5; b.position.y += u.dead * gi;
+  };
+  return finish(root, u, C[2], 1.5);
+}
+export function makeWisp(color = 0x9fe8ff) {
+  const root = new THREE.Group(), b = new THREE.Group(), u = { phase: Math.random() * 6 }; b.position.y = 1.3; root.add(b);
+  P(b, GEO.sph, bas(0xffffff), 0, 0, 0, .34); b.add(glowSprite(color, 3.4, .9)); const orb = new THREE.Group(); b.add(orb);
+  for (let i = 0; i < 4; i++) P(orb, GEO.sph, bas(color), Math.sin(i * 1.57) * .6, Math.cos(i * 2.1) * .15, Math.cos(i * 1.57) * .6, .09);
+  u.anim = (dt, s) => { u.phase += dt * 2; if (u.atkT > 0) u.atkT -= dt * 2; b.position.y = s.dead ? .3 : 1.3 + Math.sin(u.phase) * .25; orb.rotation.y += dt * (2 + Math.max(u.atkT, 0) * 14); orb.rotation.x = Math.sin(u.phase * .6) * .5; b.scale.setScalar(s.dead ? .3 : 1 + Math.max(u.atkT, 0) * .4); };
+  return finish(root, u, 1, .8);
+}
+export function makeBat() {
+  const root = new THREE.Group(), b = new THREE.Group(), u = { phase: Math.random() * 6 }, fur = mat('fur', 0x3a3038, 1), skin = mat('leather', 0x4a3a40, .7, 0, { side: THREE.DoubleSide }); b.position.y = 1.8; root.add(b);
+  P(b, GEO.sph, fur, 0, 0, 0, .3, .34, .3); P(b, GEO.sph, fur, 0, .2, .08, .2, .18, .2);
+  for (const s of [-1, 1]) { P(b, GEO.cone, fur, s * .07, .34, .06, .07, .16, .04); P(b, GEO.sph, bas(0xff4a4a), s * .05, .22, .17, .03); }
+  u.w = [-1, 1].map(s => { const w = new THREE.Group(); w.position.set(s * .12, .08, 0); b.add(w); const m = P(w, WING, skin, 0, 0, 0, s * .95, .95, .95); m.castShadow = false; return w; });
+  u.anim = (dt, s) => { u.phase += dt * 15; if (u.atkT > 0) u.atkT -= dt * 3; const k = Math.sin(u.phase); u.w[0].rotation.z = -k * .8; u.w[1].rotation.z = k * .8; b.position.y = s.dead ? .25 : 1.8 + Math.sin(u.phase * .2) * .2 - Math.max(u.atkT, 0) * .6; b.position.z = Math.max(u.atkT, 0) * .5; };
+  return finish(root, u, 1, .7);
+}
+let golemGeos = null;
+export function makeGolem() {
+  if (!golemGeos) golemGeos = [3.1, 8.2, 11.7, 17.4].map(s => boxUV(rockGeo(s, 2, 1), 1.1));
+  const root = new THREE.Group(), b = new THREE.Group(), u = { phase: 0, dead: 0 }, m = mat('rock', 0xb8aee0, .9), m2 = mat('rock', 0x8a82b0, .9), cr = bas(0xb58cff), cg = new THREE.CylinderGeometry(.1, .5, 1, 6); root.add(b);
+  const R = (p, i, x, y, z, sx, sy, sz, mm = m) => P(p, golemGeos[i % 4], mm, x, y, z, sx, sy, sz);
+  R(b, 0, 0, 2.6, 0, 2.6, 2.3, 1.9); R(b, 1, 0, 1.45, 0, 1.7, 1.1, 1.3, m2); const head = R(b, 2, 0, 3.95, .15, 1.1, 1, 1.1); P(b, GEO.box, bas(0x7fe0ff), 0, 3.98, .62, .55, .1, .1);
+  for (const [x, y, z, s] of [[-.6, 3.7, -.6, .5], [.5, 3.9, -.7, .7], [0, 3.3, -.95, .6], [.95, 3.5, -.5, .4], [-1.05, 3.6, -.2, .45]]) { const c = P(b, cg, cr, x, y, z, s * .6, s * 2.2, s * .6); c.rotation.set(-.5, 0, -x * .5); }
+  const g = glowSprite(0xb58cff, 5, .45); g.position.set(0, 3.6, -.8); b.add(g);
+  u.arms = [-1, 1].map(s => { const a = new THREE.Group(); a.position.set(s * 1.55, 3.2, 0); b.add(a); R(a, 3, 0, 0, 0, 1.2, 1.1, 1.2, m2); R(a, 1, 0, -.95, 0, .85, 1.5, .85); R(a, 0, 0, -2.05, 0, 1.15, 1.1, 1.15, m2); return a; });
+  u.legs = [-1, 1].map(s => { const l = new THREE.Group(); l.position.set(s * .6, 1.1, 0); b.add(l); R(l, 2, 0, -.5, 0, .95, 1.3, 1, m2); return l; });
+  u.anim = (dt, s) => { u.phase += dt * (s.moving ? 5 : 1.2); if (u.atkT > 0) u.atkT -= dt * 1.6; const a = Math.max(u.atkT, 0), k = s.moving ? Math.sin(u.phase) : 0; u.legs[0].rotation.x = k * .5; u.legs[1].rotation.x = -k * .5; u.arms[0].rotation.x = -k * .4 - Math.sin(a * Math.PI) * 2.6; u.arms[1].rotation.x = k * .4 - Math.sin(a * Math.PI) * 2.6; b.position.y = Math.abs(k) * .08; u.dead += ((s.dead ? 1 : 0) - u.dead) * Math.min(1, dt * 4); b.rotation.x = -u.dead * 1.45; };
+  return finish(root, u, 1, 3.4);
+}
+export function makeEnemyModel(d) {
+  const melee = (m, dur) => { const at = m.userData.attack; m.userData.attack = () => at('melee', dur); return m; };
+  switch (d.model) {
+    case 'blob': return makeShade(d);
+    case 'wolf': if (CH.hasCreature('fox')) { const m = CH.makeCreature('fox', { scale: (d.scale || 1) * 1.15 }); ground(m, 1.3); return m; } return makeQuad('wolf');
+    case 'boar': return makeQuad(d.model);
+    case 'wisp': return makeWisp(d.ranged);
+    case 'thorn': return melee(makeHumanoid({ look: 'thorn', scale: d.scale || 1 }), .55);
+    case 'bat': return makeBat();
+    case 'golem': return makeGolem();
+    case 'warden': return melee(makeHumanoid({ look: 'warden', scale: 2.3 }), .7);
+    default: return melee(makeHumanoid({ look: 'hollow' }), .5);
+  }
+}
+
+// ---------- world objects ----------
+export function makeNode(kind) {
+  const g = new THREE.Group();
+  if (kind === 'herb') { const lm = mat(null, 0xc8e8a0, .85, 0, { map: TEX.leaf, alphaTest: .4, side: THREE.DoubleSide }), pg = new THREE.PlaneGeometry(1, 1); for (let i = 0; i < 4; i++) { const l = P(g, pg, lm, Math.sin(i * 1.6) * .12, .3, Math.cos(i * 1.6) * .12, .75); l.rotation.set(-.5, i * 1.6, 0); l.castShadow = false; } for (let i = 0; i < 5; i++) P(g, GEO.sph, mat(null, 0xf2e6a0, .6), Math.sin(i * 1.3) * .2, .5 + (i % 2) * .08, Math.cos(i * 1.3) * .2, .07); }
+  else if (kind === 'mushroom') { for (const [x, z, s] of [[0, 0, 1], [.28, .14, .6], [-.2, .24, .72]]) { P(g, GEO.cyl, mat(null, 0xe8dcc4, .8), x, .17 * s, z, .1 * s, .34 * s, .1 * s); P(g, GEO.sph, mat('leather', 0xb8663a, .6), x, .37 * s, z, .44 * s, .26 * s, .44 * s); } }
+  else if (kind === 'moonpetal') { P(g, GEO.cyl, mat(null, 0x3a6a4a, .8), 0, .3, 0, .03, .6, .03); for (let i = 0; i < 6; i++) { const a = i * 1.047, p = P(g, GEO.sph, bas(0xa8c8ff), Math.sin(a) * .15, .62, Math.cos(a) * .15, .2, .03, .1); p.rotation.y = a + 1.57; } P(g, GEO.sph, bas(0xffffff), 0, .64, 0, .08); const s = glowSprite(0x9ab8ff, 2.4, .8); s.position.y = .6; g.add(s); }
+  else if (kind === 'ore') { if (!golemGeos) makeGolem(); P(g, golemGeos[1], mat('rock', 0xffffff, .9), 0, .35, 0, 1.4, 1.1, 1.2); for (const [x, y, z] of [[.34, .62, .3], [-.38, .5, .12], [0, .82, -.2], [.12, .36, .55], [-.2, .7, .35]]) P(g, GEO.rock, mat('metal', 0xd08a4a, .35, .9), x, y, z, .22); }
+  else if (kind === 'chest') { const w = mat('wood', 0xd8c4a8, .8), ir = mat('metal', 0x8a8a90, .5, .8); P(g, GEO.box, w, 0, .3, 0, 1.05, .6, .7); const lid = P(g, GEO.cyl, w, 0, .6, 0, .7, 1.05, .7); lid.rotation.z = Math.PI / 2; for (const s of [-1, 0, 1]) { P(g, GEO.box, ir, s * .44, .3, 0, .07, .62, .73); const b = P(g, GEO.cyl, ir, s * .44, .6, 0, .73, .07, .73); b.rotation.z = Math.PI / 2; } P(g, GEO.box, mat('metal', 0xe0b850, .35, .9), 0, .52, .37, .16, .2, .05); const s = glowSprite(0xffd86a, 2.2, .45); s.position.y = .8; g.add(s); }
+  else if (kind === 'lore') { if (!golemGeos) makeGolem(); const r = P(g, golemGeos[0], mat('rock', 0xe0e4ec, .9), 0, 1.15, 0, 1.25, 3, .6); r.rotation.z = .06; P(g, golemGeos[2], mat('rock', 0xd0d4dc, .9), .65, .2, .15, .9, .6, .8); for (let i = 0; i < 5; i++) P(g, GEO.box, bas(0x7fe0ff), (i % 2 ? .1 : -.12), .65 + i * .36, .3, .26 + (i % 3) * .08, .05, .04); const s = glowSprite(0x7fe0ff, 3.6, .4); s.position.set(0, 1.4, .35); g.add(s); }
+  return compact(g);
+}
+
+const texCache = new Map();
+export function makeLabel(text, color = '#fff', size = 30) {
+  const c = document.createElement('canvas'), g = c.getContext('2d'), font = `800 ${size}px Nunito, system-ui, sans-serif`;
+  g.font = font; const w = Math.ceil(g.measureText(text).width) + 16; c.width = w; c.height = size + 14;
+  g.font = font; g.textBaseline = 'middle'; g.lineWidth = 6; g.strokeStyle = 'rgba(10,8,20,.85)'; g.lineJoin = 'round'; g.strokeText(text, 8, c.height / 2); g.fillStyle = color; g.fillText(text, 8, c.height / 2);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, fog: false })); s.scale.set(w / c.height * .5, .5, 1); s.userData.asp = w / c.height; s.renderOrder = 5; return s;
+}
+export function markerSprite(kind) { // '!' available, '?' ready, '.' in progress
+  let t = texCache.get(kind);
+  if (!t) {
+    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+    g.font = '900 56px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 8; g.strokeStyle = '#2a1a05'; g.lineJoin = 'round';
+    const ch = kind === '!' ? '!' : '?'; g.strokeText(ch, 32, 34); g.fillStyle = kind === '.' ? '#b9b9b9' : '#ffd23a'; g.fillText(ch, 32, 34);
+    t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; texCache.set(kind, t);
+  }
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, fog: false })); s.scale.setScalar(.9); s.renderOrder = 6; return s;
+}
+export function makeBar() {
+  const g = new THREE.Group(), mk = (c, o) => new THREE.Sprite(new THREE.SpriteMaterial({ color: c, depthWrite: false, fog: false, transparent: true, opacity: o }));
+  const bg = mk(0x1a1020, .7), fg = mk(0xe0453a, 1); bg.scale.set(1.5, .16, 1); fg.scale.set(1.42, .1, 1); fg.renderOrder = 4; bg.renderOrder = 3; g.add(bg, fg);
+  g.userData.set = f => { f = Math.max(.02, Math.min(1, f)); fg.scale.x = 1.42 * f; fg.center.x = .5 / f; }; return g;
+}
