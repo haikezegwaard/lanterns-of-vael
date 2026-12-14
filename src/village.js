@@ -48,8 +48,8 @@ export function buildVillage(W, B) {
 
   // ---------- houses ----------
   HOUSES.forEach((H, hi) => {
-    const y = height(H.x, H.z) - .25, ry = Math.atan2(-H.x, -H.z), P = M(H.x, y, H.z, 1, 1, 1, ry), { w, d, h } = H, S = STYLE[hi], Y0 = h + .9;
-    if (hi === 7) { // the watchtower: round stone, a wooden gallery, a pointed roof and a pennant
+    const C = H.c || [0, 0], y = height(H.x, H.z) - .25, ry = Math.atan2(C[0] - H.x, C[1] - H.z), P = M(H.x, y, H.z, 1, 1, 1, ry), { w, d, h } = H, S = STYLE[H.st ?? hi], Y0 = h + .9;
+    if (H.tower) { // the watchtower: round stone, a wooden gallery, a pointed roof and a pennant
       const r = w * .62;
       put(ST, CYL20, 0xc4beb2, P, M(0, .5, 0, r * 2 + .7, 1, r * 2 + .7)); put(ST, CYL20, 0xd2ccc0, P, M(0, 1 + h / 2, 0, r * 2, h, r * 2)); put(ST, RING, 0xbab4a8, P, M(0, 1.02, 0, r * 2 + .3, r * 2 + .3, 2.2, 0, Math.PI / 2));
       for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; put(WD, GEO.box, Wd, P, M(Math.sin(a) * (r + .3), h + .55, Math.cos(a) * (r + .3), .16, .16, 1.1, a, -.7)); }
@@ -130,7 +130,7 @@ export function buildVillage(W, B) {
   put(ST, new THREE.TorusGeometry(9.2, .16, 5, 56), 0xcac3b6, null, M(0, vy + .03, 0, 1, 1, .6, 0, Math.PI / 2)); put(ST, new THREE.TorusGeometry(6.8, .1, 4, 48), 0x8f897e, null, M(0, vy + .03, 0, 1, 1, .4, 0, Math.PI / 2));
   for (let i = 0; i < 90; i++) { const a = R() * TAU, r = 4.8 + R() * 4.1; put(ST, CYL8, [0x9d968a, 0xb6afa2, 0xa39c90, 0xc0b9ac][i % 4], null, M(Math.sin(a) * r, vy + .045, Math.cos(a) * r, .5 + R() * .5, .06, .4 + R() * .4, R() * 3)); }
   // stepping stones from the square to every door and along the lanes
-  HOUSES.forEach((H, hi) => { if (hi === 7) return; const L = Math.hypot(H.x, H.z), ux = H.x / L, uz = H.z / L, r1 = L - H.d / 2 - 1.6; for (let r = 9.8; r < r1; r += .85) put(ST, CYL8, [0xaaa397, 0xbab3a6, 0x9f988c][Math.round(r * 3) % 3], null, M(ux * r + (R() - .5) * .3, vy + .02, uz * r + (R() - .5) * .3, .62 + R() * .2, .08, .5 + R() * .2, R() * 3)); });
+  HOUSES.forEach((H, hi) => { if (hi >= 7) return; const L = Math.hypot(H.x, H.z), ux = H.x / L, uz = H.z / L, r1 = L - H.d / 2 - 1.6; for (let r = 9.8; r < r1; r += .85) put(ST, CYL8, [0xaaa397, 0xbab3a6, 0x9f988c][Math.round(r * 3) % 3], null, M(ux * r + (R() - .5) * .3, vy + .02, uz * r + (R() - .5) * .3, .62 + R() * .2, .08, .5 + R() * .2, R() * 3)); });
 
   // well with a shingled round roof, bucket and crank
   { const x = -6, z = 10; put(ST, CYL20, 0xc6c0b4, null, M(x, vy + .45, z, 2.2, .9, 2.2)); put(ST, RING, 0xd6d0c4, null, M(x, vy + .9, z, 2.2, 2.2, 1.6, 0, Math.PI / 2)); put(IR, CYL20, 0x0e1c26, null, M(x, vy + .84, z, 1.6, .1, 1.6));

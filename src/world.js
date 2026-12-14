@@ -3,7 +3,7 @@ import { buildVillage } from './village.js';
 import { buildInteriors, FLOOR } from './interiors.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { clamp, lerp, smooth, fbm, vnoise, rng } from './util.js';
-import { PLACES, PATHS, LANTERNS, HOUSES } from './data.js';
+import { PLACES, PATHS, LANTERNS, HOUSES, TOWNS, CAUSEWAY } from './data.js';
 import { makeTextures } from './tex.js';
 
 const dd = (x, z, p) => Math.hypot(x - p[0], z - p[1]);
@@ -11,12 +11,14 @@ export function biome(x, z) {
   return {
     forest: 1 - smooth(40, 62, dd(x, z, PLACES.wood)), marsh: 1 - smooth(34, 58, dd(x, z, PLACES.marsh)),
     crest: 1 - smooth(30, 54, dd(x, z, PLACES.crest)), hollow: 1 - smooth(24, 38, dd(x, z, PLACES.hollow)),
-    village: 1 - smooth(28, 46, dd(x, z, PLACES.village)),
+    village: Math.max(1 - smooth(28, 46, dd(x, z, PLACES.village)), ...TOWNS.map(T => 1 - smooth(T.r[0], T.r[1], dd(x, z, T.c)))),
+    main: smooth(215, 245, x), salt: smooth(215, 245, x) * (1 - smooth(60, 95, dd(x, z, [302, -92]))), ash: smooth(215, 245, x) * (1 - smooth(60, 95, dd(x, z, [322, 106]))),
   };
 }
-export function pathDist(x, z) {
-  let m = 1e9;
-  for (const p of PATHS) for (let i = 0; i < p.length - 1; i++) {
+// n: only the first n paths (the island's old roads; trees and rocks roll their dice against those so they stay where they always stood)
+export function pathDist(x, z, n = 99) {
+  let m = 1e9, k = 0;
+  for (const p of PATHS) if (k++ < n) for (let i = 0; i < p.length - 1; i++) {
     const ax = p[i][0], az = p[i][1], vx = p[i + 1][0] - ax, vz = p[i + 1][1] - az;
     const t = clamp(((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz), 0, 1);
     const d = Math.hypot(x - ax - vx * t, z - az - vz * t); if (d < m) m = d;
@@ -39,18 +41,24 @@ export function heightRaw(x, z) {
   h = lerp(h, 1.4, 1 - smooth(20, 27, dh));
   const ang = Math.atan2(x - PLACES.hollow[0], -(z - PLACES.hollow[1]));
   h += (7 + (fbm(x * .11, z * .11, 2) - .5) * 5) * Math.exp(-(((dh - 31) / 5) ** 2)) * smooth(.2, .5, Math.abs(ang));
-  h -= smooth(140, 178, Math.hypot(x, z)) * 18;
+  // the mainland in the east, the causeway that leads to it, and the cliffs that close it off (the King's Gate is the only way through, later)
+  if (x > 200) { h += B.salt * (1 - Math.abs(2 * fbm(x * .05 + 7, z * .05 + 3, 3) - 1)) * 5 * (1 - B.village) * smooth(3, 9, pd); h += smooth(398, 430, x) * 30; }
+  const dC = segDist(x, z, CAUSEWAY[0], CAUSEWAY[1], CAUSEWAY[2], CAUSEWAY[3]); if (x > 140 && x < 258) h = lerp(h, 1.2 + (fbm(x * .4, z * .4, 2) - .5) * .3, 1 - smooth(2.4, 5.5, dC));
+  h -= Math.min(smooth(140, 178, Math.hypot(x, z)), smooth(.74, 1, Math.hypot((x - 338) / 112, z / 176)), smooth(3, 8, dC)) * 18;
   return h;
 }
-const HS = 384, HO = 192; let HC = null;
+const HS = 384, HO = 192, HSX = 640; let HC = null; // the height cache covers x -192..448, z -192..192
+export const BOUND = { x0: -186, x1: 442, z: 186 }, MAP = { x0: -170, w: 616, h: 340 };
+const NOTREE = [[30.5, -104.5, 3], [-16.5, 105, 3], [-84, -34, 4], [-38, 19, 6], [-46, -30, 2.5], [-58, 8, 2.5], [40, -46, 2.5], [56, -20, 2.5], [-30, 52, 2.5], [24, 46, 2.5], [-40, -58, 2.5]];
+const segDist = (x, z, ax, az, bx, bz) => { const vx = bx - ax, vz = bz - az, t = clamp(((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz), 0, 1); return Math.hypot(x - ax - vx * t, z - az - vz * t); };
 export function height(x, z) {
-  if (x > 300) return 3.4; // the rooms inside houses stand out here on one flat floor
+  if (z > 300) return 3.4; // the rooms inside houses stand far out here on one flat floor
   const fx = x + HO, fz = z + HO;
-  if (!HC || fx < 0 || fz < 0 || fx >= HS || fz >= HS) return heightRaw(x, z);
-  const i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, k = j * (HS + 1) + i;
-  return (HC[k] * (1 - u) + HC[k + 1] * u) * (1 - v) + (HC[k + HS + 1] * (1 - u) + HC[k + HS + 2] * u) * v;
+  if (!HC || fx < 0 || fz < 0 || fx >= HSX || fz >= HS) return heightRaw(x, z);
+  const i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, k = j * (HSX + 1) + i;
+  return (HC[k] * (1 - u) + HC[k + 1] * u) * (1 - v) + (HC[k + HSX + 1] * (1 - u) + HC[k + HSX + 2] * u) * v;
 }
-function buildHeightCache() { const c = new Float32Array((HS + 1) * (HS + 1)); for (let j = 0; j <= HS; j++) for (let i = 0; i <= HS; i++) c[j * (HS + 1) + i] = heightRaw(i - HO, j - HO); HC = c; }
+function buildHeightCache() { const c = new Float32Array((HSX + 1) * (HS + 1)); for (let j = 0; j <= HS; j++) for (let i = 0; i <= HSX; i++) c[j * (HSX + 1) + i] = heightRaw(i - HO, j - HO); HC = c; }
 
 // ---------- geometry helpers ----------
 const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), _c2 = new THREE.Color();
@@ -121,12 +129,12 @@ export function groundColor(x, z, h, ny, out) {
   return out.multiplyScalar(.9 + n * .2);
 }
 export function makeMapCanvas(size) {
-  const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'), img = g.createImageData(size, size), col = new THREE.Color();
-  for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
-    const x = (i / size - .5) * 340, z = (j / size - .5) * 340, h = height(x, z);
+  const wd = Math.round(size * MAP.w / MAP.h), c = document.createElement('canvas'); c.width = wd; c.height = size; const g = c.getContext('2d'), img = g.createImageData(wd, size), col = new THREE.Color();
+  for (let j = 0; j < size; j++) for (let i = 0; i < wd; i++) {
+    const x = MAP.x0 + i / size * 340, z = (j / size - .5) * 340, h = height(x, z);
     if (h < 0) col.setHex(0x3a6f98).lerp(_c2.setHex(0x1c4470), clamp(-h / 6, 0, 1));
     else { const hx = height(x + 2, z), hz = height(x, z + 2); groundColor(x, z, h, 1, col); col.multiplyScalar(clamp(1 + (h - hx) * .14 + (h - hz) * .14, .55, 1.4)); }
-    const s = col.clone().convertLinearToSRGB(), k = (j * size + i) * 4;
+    const s = col.clone().convertLinearToSRGB(), k = (j * wd + i) * 4;
     img.data[k] = clamp(s.r, 0, 1) * 255; img.data[k + 1] = clamp(s.g, 0, 1) * 255; img.data[k + 2] = clamp(s.b, 0, 1) * 255; img.data[k + 3] = 255;
   }
   g.putImageData(img, 0, 0); return c;
@@ -217,7 +225,7 @@ export class World {
   }
   // ---------------- terrain: 4 blended ground textures (grass / dirt / rock / snow-sand) + per-vertex tint ----------------
   buildTerrain() {
-    const N = this.Q.high ? HS : HS / 2, g = new THREE.PlaneGeometry(HS, HS, N, N); g.rotateX(-Math.PI / 2);
+    const N = this.Q.high ? HS : HS / 2, g = new THREE.PlaneGeometry(HSX, HS, N * HSX / HS, N); g.rotateX(-Math.PI / 2); g.translate(HSX / 2 - HO, 0, 0);
     const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, height(p.getX(i), p.getZ(i)));
     g.computeVertexNormals();
     const col = new Float32Array(p.count * 3), sp = new Float32Array(p.count * 4), nrm = g.attributes.normal, c = new THREE.Color();
@@ -260,13 +268,14 @@ export class World {
       fragmentShader: `#include <fog_pars_fragment>
         uniform vec3 deep, top, horizon, sunDir, sunCol; uniform float time, night, ice; varying vec3 vW;
         float wave(vec2 p){ return sin(p.x*.9+time*1.1)*.5+sin(p.y*1.3-time*.9+p.x*.4)*.35+sin((p.x+p.y)*2.7+time*1.7)*.18+sin(p.x*5.1-p.y*4.3+time*2.3)*.07; }
-        void main(){ vec2 p=vW.xz; float e=.15, h0=wave(p), wv=.55*(1.-ice*.93); vec3 n=normalize(vec3((h0-wave(p+vec2(e,0.)))*wv, 1., (h0-wave(p+vec2(0.,e)))*wv));
+        void main(){ vec2 p=vW.xz; float e=.15, h0=wave(p), wv=.55*(1.-ice*(1.-smoothstep(27.,31.,distance(p,vec2(62.,-46.))))*.95); vec3 n=normalize(vec3((h0-wave(p+vec2(e,0.)))*wv, 1., (h0-wave(p+vec2(0.,e)))*wv));
           vec3 V=normalize(cameraPosition-vW); float fr=pow(1.-max(dot(n,V),0.),4.); vec3 R=reflect(-V,n);
           vec3 sky=mix(horizon,top,pow(max(R.y,0.),.45));
           vec3 col=mix(deep*(.5+.5*(1.-night)),sky*(1.+n.x*1.5),.3+.68*fr)+sunCol*pow(max(dot(R,sunDir),0.),260.)*3.*(1.-night*.8);
           float crk=smoothstep(.985,1.,sin(p.x*.31+sin(p.y*.17)*3.)*sin(p.y*.27+sin(p.x*.21)*3.)*.5+.5+.49*sin(p.x*1.7+p.y*2.3));
           vec3 icec=mix(vec3(.6,.74,.84),sky,.25+.5*fr)*(.4+.6*(1.-night))+vec3(.25)*crk+sunCol*pow(max(dot(R,sunDir),0.),90.)*.5*(1.-night);
-          col=mix(col,icec,ice); gl_FragColor=vec4(col,mix(mix(.78,.97,fr),.97,ice));
+          float icy=ice*(1.-smoothstep(27.,31.,distance(p,vec2(62.,-46.)))); icec=mix(icec,vec3(.86,.9,.95)*(.5+.5*(1.-night)),.45+.3*smoothstep(.3,.7,sin(p.x*.9)*sin(p.y*.7)*.5+.5));
+          col=mix(col,icec,icy); gl_FragColor=vec4(col,mix(mix(.78,.97,fr),.99,icy));
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
           #include <fog_fragment>
@@ -383,8 +392,8 @@ export class World {
     for (const k in LANTERNS) clear.push([LANTERNS[k].x, LANTERNS[k].z, 7]); this.clear = clear;
     const free = (x, z) => clear.every(q => Math.hypot(x - q[0], z - q[1]) > q[2]);
     for (let i = 0; i < (Q.high ? 4200 : 2800); i++) {
-      const x = (R() - .5) * 320, z = (R() - .5) * 320, h = height(x, z); if (h < .9 || pathDist(x, z) < 3.8 || !free(x, z)) continue;
-      const B = biome(x, z); if (B.village > .25 || B.hollow > .6) continue;
+      const x = (R() - .5) * 320, z = (R() - .5) * 320, h = height(x, z); if (h < .9 || pathDist(x, z, 5) < 3.8 || !free(x, z)) continue;
+      const B = biome(x, z); if (1 - smooth(28, 46, dd(x, z, PLACES.village)) > .25 || B.hollow > .6) continue;
       const r = R(); let kind = null;
       if (B.marsh > .5) { if (r < .2) kind = 'dead'; else if (r < .26) kind = 'bush'; }
       else if (B.forest > .35) { if (r < .7 * B.forest) kind = R() < .82 ? 'pine' : 'oak'; else if (r < .8 * B.forest) kind = 'bush'; }
@@ -394,10 +403,21 @@ export class World {
       const s = (kind === 'bush' ? .8 : .75) + R() * .65;
       if (kind === 'pine') c.setRGB(.8 + R() * .25, .95 + R() * .15, .95 + R() * .2); else if (R() < .12 && B.forest < .3) c.setRGB(1.7, 1.05 + R() * .3, .55); else c.setRGB(.85 + R() * .4, .95 + R() * .25, .7 + R() * .3);
       if (h > 15) c.lerp(_c2.setRGB(1.9, 2, 2.2), .55);
-      T[kind].push([M(x, h - .1, z, s, s * (.9 + R() * .3), s, R() * 6.3), c.clone(), x, z]); if (kind !== 'bush') this.addCol(x, z, .45 * s);
+      const tm = M(x, h - .1, z, s, s * (.9 + R() * .3), s, R() * 6.3); if (B.village > .25 || pathDist(x, z) < 3.8 || NOTREE.some(q => Math.hypot(x - q[0], z - q[1]) < q[2])) continue; // new lanes, hamlets and story spots stay clear
+      T[kind].push([tm, c.clone(), x, z]); if (kind !== 'bush') this.addCol(x, z, .45 * s);
     }
-    for (const kind in T) for (let cx = 0; cx < 3; cx++) for (let cz = 0; cz < 3; cz++) {
-      const list = T[kind].filter(e => Math.min(2, Math.floor((e[2] + 160) / 107)) === cx && Math.min(2, Math.floor((e[3] + 160) / 107)) === cz); if (!list.length) continue;
+    { const R2 = rng(4711); for (let i = 0; i < (Q.high ? 2600 : 1700); i++) {
+        const x = 226 + R2() * 216, z = (R2() - .5) * 360, h = height(x, z); if (h < .9 || h > 16 || pathDist(x, z) < 3.8) continue; const B = biome(x, z); if (B.village > .25) continue;
+        const r = R2(), wood = fbm(x * .02 + 31, z * .02 + 17, 3); let kind = null;
+        if (B.ash > .4) { if (r < .1) kind = 'dead'; else if (r < .15) kind = 'bush'; }
+        else if (B.salt > .4) { if (r < .1) kind = 'pine'; else if (r < .16) kind = 'bush'; }
+        else if (wood > .56) { if (r < .7) kind = R2() < .5 ? 'oak' : 'pine'; else if (r < .8) kind = 'bush'; }
+        else if (r < .08) kind = R2() < .7 ? 'oak' : 'bush';
+        if (!kind) continue; const s = kind === 'bush' ? .8 + R2() * .7 : kind === 'pine' ? .85 + R2() * .7 : .8 + R2() * .6; c.setRGB(.85 + R2() * .35, .95 + R2() * .2, .75 + R2() * .3);
+        T[kind].push([M(x, h - .1, z, s, s * (.9 + R2() * .3), s, R2() * 6.3), c.clone(), x, z]); if (kind !== 'bush') this.addCol(x, z, .45 * s);
+      } }
+    for (const kind in T) for (let cx = 0; cx < 6; cx++) for (let cz = 0; cz < 3; cz++) {
+      const list = T[kind].filter(e => Math.min(5, Math.floor((e[2] + 160) / 107)) === cx && Math.min(2, Math.floor((e[3] + 160) / 107)) === cz); if (!list.length) continue;
       G[kind].forEach((geo, gi) => {
         if (!geo) return; const leaf = gi === 1, m = new THREE.InstancedMesh(geo, leaf ? (kind === 'pine' ? pineM : leafM) : barkM, list.length);
         list.forEach((e, i) => { m.setMatrixAt(i, e[0]); if (leaf) m.setColorAt(i, e[1]); });
@@ -411,12 +431,15 @@ export class World {
     const free = (x, z) => this.clear.every(q => Math.hypot(x - q[0], z - q[1]) > q[2]);
     for (let i = 0; i < 900; i++) {
       const x = (R() - .5) * 320, z = (R() - .5) * 320, h = height(x, z), B = biome(x, z);
-      if (h < .2 || pathDist(x, z) < 2.8 || B.village > .3 || !free(x, z)) continue;
+      if (h < .2 || pathDist(x, z, 5) < 2.8 || 1 - smooth(28, 46, dd(x, z, PLACES.village)) > .3 || !free(x, z)) continue;
       const rocky = B.crest > .2 || (B.hollow > .05 && B.hollow < .8); if (!rocky && R() > .25) continue;
       const s = (rocky ? 1.2 : .6) + R() * R() * (rocky ? 4.5 : 2.4); c.setHSL(.6, .03 + B.hollow * .25, .75 + R() * .3); if (h > 17) c.lerp(_c2.setRGB(1.7, 1.8, 2), .5);
-      lists[i % 3].push([M(x, h + s * .05, z, s * (1 + R() * .5), s * (.7 + R() * .6), s * (1 + R() * .5), R() * 6.3, R() * .3, R() * .3), c.clone()]);
+      const rk = [M(x, h + s * .05, z, s * (1 + R() * .5), s * (.7 + R() * .6), s * (1 + R() * .5), R() * 6.3, R() * .3, R() * .3), c.clone()]; if (B.village > .3 || pathDist(x, z) < 2.8) continue;
+      lists[i % 3].push(rk);
       if (s > 1) this.addCol(x, z, s * .5);
     }
+    { const R2 = rng(815); for (let i = 0; i < 520; i++) { const x = 228 + R2() * 214, z = (R2() - .5) * 360, h = height(x, z), B = biome(x, z); if (h < .2 || pathDist(x, z) < 2.8 || B.village > .3) continue; const rocky = B.salt > .3 || x > 392; if (!rocky && R2() > .22) continue;
+        const sz = (rocky ? 1 : .6) + R2() * R2() * (rocky ? 3.6 : 2.2); c.setHSL(.58, .04, .7 + R2() * .3); lists[i % 3].push([M(x, h + sz * .05, z, sz * (1 + R2() * .5), sz * (.7 + R2() * .6), sz * (1 + R2() * .5), R2() * 6.3, R2() * .3, R2() * .3), c.clone()]); if (sz > 1) this.addCol(x, z, sz * .5); } }
     this.rockGeos = geos; this.rockMat = mat;
     lists.forEach((list, k) => { const m = new THREE.InstancedMesh(geos[k], mat, list.length); list.forEach((e, i) => { m.setMatrixAt(i, e[0]); m.setColorAt(i, e[1]); }); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.scene.add(m); });
     // glowing mushrooms + crystals

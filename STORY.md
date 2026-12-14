@@ -83,6 +83,10 @@ The island stays as it is. Act 2 and 3 add the mainland to the east: three outdo
 
 Not built from step 1: region tales, second and third chapters of the threads, any change to how the verdict plays out.
 
+## What is built of step 2 (14 December 2026)
+
+The causeway, the mainland's ground with the Saltmarch, the Ashen Downs and the shut King's Gate, Harrowmere with Sille, Dirk and Captain Hale, the Star-post as a travel point, enemies of level 11 to 14 and a level cap of 15. Story: `m6` "The Road East" (Mara sends you; Sille tells Harrowmere's side) and `m7` "Strangers in the Dark" (earn the town's trust; Hale tells of the light beyond the King's Gate), a side quest from Dirk, and on the island the hamlets with one tale each (the drowned bell, wolves at Woodend). Not built: alliance choices with Harrowmere, signature skills, the Deepworks, the return of the one the family judged, house interiors in Harrowmere.
+
 ## Building it in steps that each stand on their own
 
 1. **Story on the map we have**: motives, the Gloom pushing back, first chapters of the villager threads, region tales. No new land.

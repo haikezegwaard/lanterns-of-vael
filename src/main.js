@@ -83,7 +83,7 @@ function bindInput(canvas) {
     if (k === 'escape') { UI.panelOpen() ? UI.closePanel() : UI.open('settings'); return; }
     const P = { i: 'bag', b: 'bag', l: 'quests', j: 'quests', c: 'hero', m: 'map', p: 'social', t: G.others.size ? 'chat' : undefined }[k]; if (P) { UI.open(P); return; }
     if (UI.panelOpen()) return;
-    if (k >= '1' && k <= '4' && k.length === 1) { if (+k <= CLASSES[G.me.c.cls].skills.length) GM.useSkill(+k - 1); } else if (k === 'q') GM.usePotion(); else if (k === 'shift') GM.roll(); else if (k === 'e' || k === 'f' || k === 'enter') GM.interact(); else if (k === 'tab') cycleTarget();
+    if (k >= '1' && k <= '4' && k.length === 1) { if (+k <= CLASSES[G.me.c.cls].skills.length) GM.useSkill(+k - 1); } else if (k === 'q') GM.usePotion(); else if (k === 'f') GM.callPet(); else if (k === 'shift') GM.roll(); else if (k === 'e' || k === 'f' || k === 'enter') GM.interact(); else if (k === 'tab') cycleTarget();
   });
   addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
   addEventListener('blur', () => { for (const k in keys) keys[k] = false; G.input.btn = false; });

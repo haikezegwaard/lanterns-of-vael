@@ -49,6 +49,10 @@ They drive a headless Chromium with Playwright against `http://localhost:8765` (
 | `python3 tests/company.py` | The shared chronicle: deeds made alone, joining, merging, a decision taken once, the verdict, effects visible on both sides. |
 | `python3 tests/christmas.py` | Chat, the whole Christmas mission with two players, gift, screenshots in `/tmp/ws*.png`. |
 | `python3 tests/act1.py` | Fenna's guide lines, the sparks job, a trust-gated thread and its trace in the world for both players, a flickering Lantern steadied by two players, the motive at the verdict. |
+| `python3 tests/world2.py` | The bigger world: walking the causeway, quests m6/m7, the Star-post as travel point, swimming to the bell, a hamlet guard, mainland enemies. |
+| `python3 tests/guards.py`, `swim.py`, `rogue.py` | Enemies around trees and guards at their post; swimming and ice; the rogue's creation screen, skills and a fight. |
+| `python3 tests/shots.py '<query>' name:x,z,yaw,pitch,dist,hour … map` | Screenshots of any spot (`/tmp/sh_<name>.png`) and of the big map. |
+| `python3 tests/helper.py`, `collide.py` | The spirit wolf in a fight, villagers being solid, swimming in the sea and ice on the lake at Christmas; how close you can walk to houses, posts, fences, trees and people. |
 | `python3 tests/wardrobe.py` | Ilse's wardrobe with two players: trying on, too little gold, buying, what the other player sees, undo; screenshots `/tmp/wd_*.png`. |
 | `python3 tests/calendar.py` | In-game days pass, the season changes for host and guest, layouts switch, the day is saved. |
 | `python3 tests/season_shots.py christmas,autumn sq,n` | Screenshots of seasons (`/tmp/sn_<season>_<view>.png`); views are defined at the top of the file. |
@@ -77,6 +81,7 @@ Everything is plain ES modules bundled by esbuild; no framework. The style is de
 | `src/world.js` | Terrain, sky, day and night, water, trees, grass, weather, the season look (`LOOK0`, `setLook`), colliders incl. switchable groups |
 | `src/village.js`, `src/interiors.js` | The village and the rooms inside the houses |
 | `src/act1.js` | Step 1 of `STORY.md`: flickering Lanterns, lost sparks, what the villagers' threads leave in the world |
+| `src/towns.js` | Everything in the settlements besides houses: Brindel's windmill and yard, Harrowmere's Star-post and harbour, the hamlets, the drowned bell, the King's Gate |
 | `src/seasons.js`, `src/christmas.js` | In-game calendar, season looks/layouts/folk, festivals; the Christmas co-op mission |
 | `src/chars.js`, `src/models.js`, `src/portrait.js` | Rigged characters and animation retargeting; which look uses which model, hats and attachments, nameplates; face portraits |
 | `src/audio.js` | Music, ambience, effects, footsteps, voices; all synthesised |
@@ -110,7 +115,7 @@ The story plan (three acts, more levels, a bigger world) is in `STORY.md`, with 
 
 ## State on 10 December 2026
 
-Shipped and deployed (the repository matches the last hand-over, "round 12"): four classes with attributes, origins and talent trees; class auras and combos; main story m1 to m5 with a decision each, side quests, bounties, a village defence; the Company chronicle with virtues, trust, rumours, clues and a verdict; walk-in houses and villagers with daily schedules; co-op with relay fallback, trading and chat; the seasons system with four seasons and the Christmas festival; the rebuilt sound engine.
+Shipped (the repository matches hand-over "round 15"; "round 16" adds swimming, guards, enemy collisions, the rogue, the bigger Brindel, the hamlets and Harrowmere): four classes with attributes, origins and talent trees; class auras and combos; main story m1 to m5 with a decision each, side quests, bounties, a village defence; the Company chronicle with virtues, trust, rumours, clues and a verdict; walk-in houses and villagers with daily schedules; co-op with relay fallback, trading and chat; the seasons system with four seasons and the Christmas festival; the rebuilt sound engine.
 
 ### Checked only by scripts and screenshots, never on a real device by the developer
 
@@ -121,6 +126,8 @@ Shipped and deployed (the repository matches the last hand-over, "round 12"): fo
 - All sound: it plays without errors at a sane level, but nobody on the development side has heard it.
 
 - Step 1 of the story (guide, flickering Lanterns, sparks, villager threads): logic tested by `tests/act1.py`; the new texts were not proofread by a native Dutch reader, and the pacing (how often a Lantern flickers, how long it takes to steady, how fast trust opens the threads) is untuned.
+
+- Round 16 (the bigger world): tested by scripts and a handful of screenshots only. Not looked at: Woodend and most of the mainland on screen, the new lanes at night and in each season, how the bigger terrain (two thirds more ground) runs on phones, the rogue's balance against the other classes, guards in co-op on a guest's screen. Harrowmere's houses cannot be entered yet, its story stops after `m7`, and the new houses in Brindel have no cobbled lanes to their doors.
 
 ### Open points
 

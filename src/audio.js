@@ -91,6 +91,8 @@ const S = {
   travel: t => { nz(t, 1.1, .2, 300, { to: 4200, sl: .8, q: 1.4, att: .4 }); strings([62, 69, 74], t, .9, .03, 2400, fx, true); bell(86, t + .7, .05, fx); },
   lantern: t => { drum(t, .5, fx, .7); strings([38, 50, 57, 62, 66], t, 3.2, .035, 2000, fx); [62, 66, 69, 74, 78, 81, 86].forEach((n, i) => pluck(n, t + .3 + i * .16, .12, fx, true, .8)); bell(86, t + 1.5, .06, fx); },
   meow: t => { const o = osc('sawtooth', 620, t, .42, .07, .06, ctx.createGain()); const f = ctx.createBiquadFilter(), g = ctx.createGain(); f.type = 'bandpass'; f.Q.value = 4; f.frequency.setValueAtTime(1100, t); f.frequency.linearRampToValueAtTime(2200, t + .15); f.frequency.linearRampToValueAtTime(900, t + .4); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.5, t + .06); g.gain.linearRampToValueAtTime(0, t + .42); o.frequency.linearRampToValueAtTime(820, t + .14); o.frequency.linearRampToValueAtTime(520, t + .42); o.disconnect(); o.connect(f).connect(g).connect(fx); },
+  splash: t => { nz(t, .5, .4, 900, { to: 300, type: 'lowpass', att: .02 }); nz(t, .3, .22, 2600, { q: .8 }); thud(t, 120, 60, .2, .25); for (let i = 0; i < 5; i++) nz(t + .08 + R() * .3, .04, .1, 1800 + R() * 2500, { q: 3 }); },
+  swim: t => { nz(t, .45, .13, 600, { to: 1500, sl: .2, q: 1, att: .12 }); nz(t + .2, .3, .06, 2300, { q: .9, att: .1 }); },
   // ---- story ----
   quest: t => chord([57, 62, 69], t, .12, .1), ready: t => chord([62, 66, 69, 74], t, .11, .08), join: t => chord([69, 74], t, .1, .12), free: t => { bell(81, t, .05, fx); bell(88, t + .12, .04, fx); },
   lore: t => { strings([50, 57], t, 1.6, .03, 900, fx, true); [74, 69, 72, 62].forEach((n, i) => pluck(n, t + i * .22, .1, fx, false, .8)); },

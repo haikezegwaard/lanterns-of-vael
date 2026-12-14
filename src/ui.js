@@ -1,7 +1,7 @@
 // All DOM UI: title screen, HUD, panels, touch controls.
 import * as THREE from 'three';
 import { G } from './state.js';
-import { CLASSES, SKILLS, ATTRS, ATTR_ICON, ORIGINS, AURAS, MARKS, TREES, TREE_NEED, START_PTS, QUESTS, NPCS, LANTERNS, LORE, RAR, SLOTS, SLOT_ICON, BAG, MAT_ICON, MAX_LVL, xpFor, itemStat, itemValue, reinforceCost, POTION_PRICE, ENEMIES, WARDROBE } from './data.js';
+import { CLASSES, SKILLS, ATTRS, ATTR_ICON, ORIGINS, AURAS, MARKS, TREES, TREE_NEED, START_PTS, QUESTS, NPCS, LANTERNS, LORE, RAR, SLOTS, SLOT_ICON, BAG, MAT_ICON, MAX_LVL, xpFor, itemStat, itemValue, reinforceCost, POTION_PRICE, ENEMIES, WARDROBE, WAYPOSTS } from './data.js';
 import { t, lang, setLang } from './i18n.js';
 import { sfx, initAudio, setAudio, speak } from './audio.js';
 import { net } from './net.js';
@@ -25,7 +25,7 @@ const $ = id => document.getElementById(id);
 // one drawn icon from the icon set (inherits the text colour and size)
 const ic = (n, cls) => { const e = document.createElement('span'); e.className = 'ic' + (cls ? ' ' + cls : ''); e.innerHTML = '<svg viewBox="0 0 512 512"><path d="' + (ICONS[n] || '') + '"/></svg>'; return e; };
 // gear looks different per class: a ranger's weapon is a bow, a mage's helmet a pointed hat
-const GEAR_IC = { ranger: { weapon: 'pocket-bow', head: 'hood', chest: 'leather-armor', arms: 'gloves', legs: 'trousers', feet: 'leather-boot', trinket: 'ring' },
+const GEAR_IC = { rogue: { weapon: 'daggers', head: 'hood', chest: 'leather-armor', arms: 'gloves', legs: 'trousers', feet: 'leather-boot', trinket: 'ring' }, ranger: { weapon: 'pocket-bow', head: 'hood', chest: 'leather-armor', arms: 'gloves', legs: 'trousers', feet: 'leather-boot', trinket: 'ring' },
   mage: { weapon: 'wizard-staff', head: 'pointy-hat', chest: 'robe', arms: 'gloves', legs: 'trousers', feet: 'leather-boot' }, druid: { weapon: 'wood-stick', head: 'hood', chest: 'robe', arms: 'gloves', legs: 'trousers', feet: 'leather-boot', trinket: 'ring' } };
 const slotIc = (slot, cls) => ic((GEAR_IC[cls || (G.me ? G.me.c.cls : '')] || {})[slot] || SLOT_ICON[slot]);
 const pct = v => Math.round(v * 100);
@@ -74,7 +74,7 @@ export function showTitle() {
     const D = draft, C = CLASSES[D.cls], left = START_PTS - ATTRS.reduce((a, k) => a + (D.attr[k] || 0), 0), re = () => showTitle();
     const val = k => C.attr[k] + (D.attr[k] || 0) + (ORIGINS[D.origin].a === k ? 2 : 0);
     box.classList.add('mk');
-    box.append(h('h2', null, t('new.title')), wantCode.length === 4 ? h('small', { class: 'hint joinnote' }, '👥 ' + t('title.joining', wantCode)) : null, h('div', { class: 'mkg' },
+    box.append(h('h2', null, t('new.title')), wantCode.length === 4 ? h('small', { class: 'hint joinnote' }, '👥 ' + t('title.joining', wantCode)) : '', h('div', { class: 'mkg' },
       h('div', { class: 'mkc' },
         h('input', { id: 'nm', maxlength: 12, placeholder: t('new.name'), value: D.name, oninput: e => D.name = e.target.value }),
         h('h3', null, t('new.cls')),
@@ -123,10 +123,12 @@ export function showHud() {
   const ab = h('button', { class: 'ab atk' }, ic(C.wep), !touch && h('kbd', null, '␣')); hold(ab, () => { G.input.btn = true; }, () => { G.input.btn = false; }); a.append(ab);
   C.skills.forEach((k, i) => { const b = h('button', { class: 'ab sk s' + i, id: 'sk' + i, title: t('sk.' + k) }, ic(SKILLS[k].ic), h('i'), !touch && h('kbd', null, i + 1), h('em')); hold(b, () => GM.useSkill(i)); a.append(b); });
   const pb = h('button', { class: 'ab pot', id: 'potb' }, ic('health-potion'), h('i'), !touch && h('kbd', null, 'Q'), h('em', { id: 'potn' })); hold(pb, () => GM.usePotion()); a.append(pb);
+  const wb = h('button', { class: 'ab petb', id: 'petb', title: t('pet.name') }, ic('wolf-howl'), h('i'), !touch && h('kbd', null, 'F')); hold(wb, () => GM.callPet()); a.append(wb);
   const db = h('button', { class: 'ab dodge', id: 'dodb' }, ic('dodging'), h('i'), !touch && h('kbd', null, '⇧')); hold(db, () => GM.roll()); a.append(db);
   refresh();
 }
 export function refresh() {
+  if (!$('mb-quests')) return; // the HUD is not on screen yet
   if (!G.me) return; const c = G.me.c;
   $('plvl').textContent = c.lvl; $('potn').textContent = c.potions;
   const tp = R.talentPoints(c) + R.attrPoints(c); $('mb-hero').lastChild.textContent = tp > 0 ? tp : '';
@@ -153,6 +155,7 @@ export function frame(dt) {
   portT -= dt; if (portT <= 0) { portT = 15; const pc = $('pface'); if (G.portrait && G.portrait(me.model, pc)) pc.classList.remove('none'); }
   $('xp').firstChild.style.width = (c.lvl >= MAX_LVL ? 100 : c.xp / xpFor(c.lvl) * 100) + '%';
   CLASSES[c.cls].skills.forEach((k, i) => { const cd = Math.max(0, (me.cds[k] || 0) - G.now) / R.skillCd(k), b = $('sk' + i); b.children[0].style.setProperty('--cd', cd); b.classList.toggle('noen', me.en < SKILLS[k].cost); });
+  { const b = $('petb'); b.children[0].style.setProperty('--cd', me.wolf ? 0 : Math.max(0, (me.petCd || 0) - G.now) / 25); b.classList.toggle('on', !!me.wolf); }
   $('potb').children[0].style.setProperty('--cd', Math.max(0, me.potCd - G.now) / 6); $('dodb').children[0].style.setProperty('--cd', Math.max(0, me.rollCd - G.now) / 1.4);
   for (const el of $('party').children) { const o = G.others.get(el.dataset.id); if (o) { el.querySelector('i').style.width = Math.max(0, o.hp / o.mhp * 100) + '%'; el.classList.toggle('dn', o.down); } }
   const tg = me.target && G.enemies.get(me.target), tf = $('tf');
@@ -319,8 +322,8 @@ const VIEWS = {
     const done = Object.keys(c.done).length; if (done) b.append(h('small', { class: 'hint' }, t('q.done', done) + ' · ' + t('o.lore', c.lore.length, LORE.length)));
   },
   map(b) {
-    const S = 512, cv = h('canvas', { width: S, height: S, class: 'bigmap' }), g = cv.getContext('2d'), k = S / 340, P = (x, z) => [(x + 170) * k, (z + 170) * k], me = G.me;
-    g.drawImage(mapCv, 0, 0, S, S); g.textAlign = 'center'; g.font = '700 15px Cinzel, serif'; g.lineWidth = 4; g.strokeStyle = 'rgba(10,10,20,.8)'; g.fillStyle = '#ffeec8';
+    const S = 512, SW = Math.round(S * 616 / 340), cv = h('canvas', { width: SW, height: S, class: 'bigmap' }), g = cv.getContext('2d'), k = S / 340, P = (x, z) => [(x + 170) * k, (z + 170) * k], me = G.me;
+    g.drawImage(mapCv, 0, 0, SW, S); g.textAlign = 'center'; g.font = '700 15px Cinzel, serif'; g.lineWidth = 4; g.strokeStyle = 'rgba(10,10,20,.8)'; g.fillStyle = '#ffeec8';
     const lab = (s, x, z, dy = 0) => { const [px, py] = P(x, z); g.strokeText(s, px, py + dy); g.fillText(s, px, py + dy); };
     lab(t('reg.village'), 0, 0, -14); lab(t('reg.wood'), -88, -28, 30); lab(t('reg.marsh'), 92, 44, -22); lab(t('reg.hollow'), -24, 112, -34); lab(t('reg.crest'), 24, -112, 34); lab(t('reg.lake'), 62, -46, 4);
     const dot = (x, z, col, r = 5) => { const [px, py] = P(x, z); g.fillStyle = col; g.beginPath(); g.arc(px, py, r, 0, 7); g.fill(); g.lineWidth = 1.5; g.strokeStyle = '#000'; g.stroke(); };
@@ -423,8 +426,8 @@ const VIEWS = {
   },
   lore(b, i) { b.append(h('h2', null, t('lore.title', i + 1, LORE.length)), h('p', { class: 'say lore' }, t('lore.' + i)), h('small', { class: 'hint' }, t('o.lore', G.me.c.lore.length, LORE.length)), btn(t('close'), closePanel, 'gold')); },
   travel(b, from) {
-    const lit = Object.keys(LANTERNS).filter(id => id !== from && GM.isLit(id));
-    b.append(h('h2', null, t('lan.' + from)), h('p', { class: 'say' }, t(lit.length ? 'travel.d' : 'travel.none')), h('div', { class: 'opts' }, lit.map(id => h('button', { class: 'opt gold', onclick: () => { const L = LANTERNS[id]; GM.teleport(L.x + 1, L.z + 3.6 * L.s); closePanel(); } }, h('b', null, '🏮'), t('lan.' + id)))), btn(t('close'), closePanel, 'ghost'));
+    const P = { ...LANTERNS, ...WAYPOSTS }, lit = [...Object.keys(LANTERNS).filter(id => GM.isLit(id)), ...Object.keys(WAYPOSTS).filter(id => G.me.c.flags['way_' + id])].filter(id => id !== from);
+    b.append(h('h2', null, t('lan.' + from)), h('p', { class: 'say' }, t(lit.length ? 'travel.d' : 'travel.none')), h('div', { class: 'opts' }, lit.map(id => h('button', { class: 'opt gold', onclick: () => { const L = P[id]; GM.teleport(L.x + 1, L.z + 3.6 * (L.s || .8)); closePanel(); } }, h('b', null, LANTERNS[id] ? '🏮' : '⭐'), t('lan.' + id)))), btn(t('close'), closePanel, 'ghost'));
   },
 };
 // join a friend's world by its code; always says what is happening, and why it did not work

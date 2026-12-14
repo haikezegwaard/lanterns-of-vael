@@ -29,6 +29,21 @@ A **festival** is the exception to the calendar: it follows the real date, lays 
 
 To add a season or festival: add an entry to `SEASONS` or `FESTIVALS`, a function to `LAYOUT`, and the texts `sn.<name>` and `sn.<name>.sub` in `src/i18n.js`. To look at one: `?season=autumn` (any of the four, without festival), `?festival=christmas`, `?festival=off`.
 
+## The world
+
+The island of Brindel is joined by a causeway (east of the Mistmoor) to the mainland, where the fishing town of **Harrowmere** stands, with the Saltmarch to its north, the Ashen Downs to its south and the shut King's Gate in the east. On the island there are two hamlets, **Mirrormere** by the lake and **Woodend** at the edge of the Whisperwood, and Brindel itself has outer lanes, a windmill and a training yard.
+
+- The ground covers x -192..448 and z -192..192 (`heightRaw` in `src/world.js`; `TOWNS`, `CAUSEWAY`, `PATHS`, `REGIONS` in `src/data.js`). Rooms inside houses lie far away at z = 400.
+- Houses are `HOUSES` in `src/data.js` (`c`: the square a door faces, `st`: the style); everything else that stands in a settlement is built in `src/towns.js`. Named people are `NPCS`, passers-by `FOLK`.
+- Island trees and rocks keep their old places because they roll their dice against the old roads only; the mainland has its own dice. Keep that when you add roads or towns.
+- **Swimming**: deeper than about a metre a hero swims (slower, no fighting); enemies stay ashore. When the water is frozen you walk on the ice.
+- **The watch**: anyone with a guard look (`guard`, `guard2`) attacks enemies that come near their post (`gr`: how far, default 34 m). Every device moves the guards; only the host's blows count.
+- **Streets**: cobbles are laid by `street`, `plaza` and `doorLane` in `src/towns.js`.
+- **People are solid**: villagers, passers-by and other heroes push you aside softly (`bump` in `src/game.js`); fences have colliders.
+- **Ice**: in winter only Mirror Lake freezes (you walk on it); the sea stays open and you swim there.
+- **The spirit wolf** (`callPet`, `stepPet` in `src/game.js`): any hero can call a helper with F or the wolf button. It bites what attacks its owner, stops it for a moment, and its owner takes a third less damage. It stays 150 s on easy, 70 on normal, 45 on hard, and rests 25 s. Each player runs their own wolf; others see it through the `pt` field of the player info.
+- **Travel**: lit Lanterns, plus `WAYPOSTS` (the Star-post of Harrowmere) once a hero has touched them.
+
 ## The wardrobe
 
 Ilse the Seamstress has a stall on the west side of the square. Trying on is free; you pay once for what you keep (most things cost nothing or a few gold) and can switch between what you own at any time. There are outfits (other bodies from `RIG` in `src/models.js`, still fighting like your own class), hats and capes (built in `src/models.js`: `HATS`, `CAPES`), and colours. The list and prices are `WARDROBE` in `src/data.js`; a hero's choice is saved as `c.look`, what they own as `c.ward`, and other players see it through the `lk` field of the player info. To add a hat: a builder in `HATS`, an entry in `WARDROBE.hat`, and its name `wd.h.<id>` in both languages.

@@ -60,6 +60,7 @@ const GS = (h, s, l) => ({ r: [0, .41, .752, 1], h: [345, 40], s: .2, to: [h, s,
 const MS = (h, s, l) => [[.02, .02, .352, .215], [0, .478, .362, .674], [0, .674, .47, 1]].map(r => ({ r, s: .1, to: [h, s, l] })), MV = (h, s, l, sa) => [[0, .215, .336, .488], [.336, 0, .655, .372]].map(r => ({ r, s: 0, to: [h, s, l, sa] })),
   MB = (h, s, l, sa = 0) => ({ r: [.322, .372, .772, .713], grey: true, to: [h, s, l, sa] });
 const RIG = {
+  rogue: ['nightshade', { scale: .9 }],
   warrior: ['paladin'], ranger: ['erika'], mage: ['ganfaul', { orb: 1 }], druid: ['akai', { tint: 0xdcecd0, orb: 1 }],
   elder: ['girl', { scale: .96, rc: [GS(275, .8, .72), GA(42, 1.1, 1.2), GB(265, .5, 1), GH(-1, .08, 1.3), GC(270, .5, .9)] }],
   herbal: ['girl', { rc: [GS(112, .85, .8), GA(45, .5, 1.5), GB(80, .8, .9), GH(24, .9, .5), GC(95, .8, .9)], basket: 1 }],
@@ -68,6 +69,8 @@ const RIG = {
   woman3: ['girl', { scale: .99, wide: 1.06 }],
   innkeep: ['girl', { scale: 1.03, wide: 1.1, rc: [GS(22, .7, .55), GA(40, .6, 1.4), GB(-1, .15, 1.5), GH(16, 1.3, .62), GC(-1, .1, 1.9)] }],
   smith: ['man', { scale: 1.08, wide: 1.1, rc: [MS(14, .9, .55), MV(28, 1, 1, .35), MB(26, 1, .42, .42)], hammer: 1 }],
+  tide: ['girl', { scale: .98, rc: [GS(205, .7, .75), GA(30, .5, 1.3), GB(200, .4, 1.05), GH(-1, .06, 1.35), GC(205, .5, .85)] }],
+  child2: ['girl', { rc: [GS(8, 1.2, 1.1), GA(120, .9, 1.1), GB(40, .5, 1.2), GH(28, 1.3, .6)], head: 1.22 }],
   tailor: ['girl', { rc: [GS(330, 1.1, .95), GA(190, .9, 1.1), GB(20, .4, 1.1), GH(8, 1.4, .7), GC(330, .7, .95)] }],
   farmer: ['man', { rc: [MS(45, 1.1, 1.15), MV(95, 1, 1.1, .25)], hat: 1 }],
   scholar: ['man', { scale: .98, wide: .88, rc: [MS(222, 1, .78), MV(252, 1, .8, .3), MB(-1, 1, .72)] }],
@@ -76,7 +79,7 @@ const RIG = {
   hunter: ['erika', { scale: .98 }], traveller: ['akai', { tint: 0xd8d0c0, scale: 1.02 }],
   hollow: ['nightshade', { tint: 0xb4a8cc, melee: 'swipe' }], warden: ['dreyar', { tint: 0xb0a4b8, emissive: 0x16040a, sword: 0xff4a6a }], thorn: ['pumpkin', { tint: 0xa8c886 }],
 };
-const PLAYER = { warrior: 1, ranger: 1, mage: 1, druid: 1 }, _c1 = new THREE.Color(), _c2 = new THREE.Color();
+const PLAYER = { warrior: 1, ranger: 1, mage: 1, druid: 1, rogue: 1 }, _c1 = new THREE.Color(), _c2 = new THREE.Color();
 // ---- the wardrobe: what a hero can wear on top of their class (data in WARDROBE, src/data.js) ----
 const WM = {}, wm = (hex, rough = .85, metal = 0) => WM[hex + '/' + metal] || (WM[hex + '/' + metal] = new THREE.MeshStandardMaterial({ color: hex, roughness: rough, metalness: metal, side: THREE.DoubleSide }));
 const mesh = (g, m, x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; return o; };

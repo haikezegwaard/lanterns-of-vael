@@ -90,9 +90,9 @@ export function guide() {
   if (G.dim) { const L = LANTERNS[G.dim.id]; out.push(t('gd.dim', t('lan.' + G.dim.id)) + ' ' + where(L.x, L.z)); }
   const id = R.trackedQuest();
   if (id) { const q = QUESTS[id], nm_ = t('q.' + id + '.name');
-    if (R.isReady(id)) { const n = NPCS[q.giver]; out.push(t('gd.ready', nm_, nm(q.giver)) + ' ' + where(n.x > 300 ? 17 : n.x, n.x > 300 ? -14 : n.z)); }
+    if (R.isReady(id)) { const n = NPCS[q.giver]; out.push(t('gd.ready', nm_, nm(q.giver)) + ' ' + where(n.z > 300 ? 17 : n.x, n.z > 300 ? -14 : n.z)); }
     else { const i = q.obj.findIndex((o, k) => !R.objDone(id, k)), key = 'gd.' + id + '.' + i, tg = q.obj[i].at; out.push((t(key) !== key ? t(key) : t('gd.do', nm_, R.objText(id, i))) + (tg ? ' ' + where(tg[0], tg[1]) : '')); } }
-  else { let best = null; for (const n in NPCS) for (const q of R.npcQuests(n)) if (q.st !== 'active' && (!best || QUESTS[q.id].type === 'main')) best = { n, q }; out.push(best ? t('gd.ask', nm(best.n)) + ' ' + where(NPCS[best.n].x > 300 ? 17 : NPCS[best.n].x, NPCS[best.n].x > 300 ? -14 : NPCS[best.n].z) : t('gd.free')); }
+  else { let best = null; for (const n in NPCS) for (const q of R.npcQuests(n)) if (q.st !== 'active' && (!best || QUESTS[q.id].type === 'main')) best = { n, q }; out.push(best ? t('gd.ask', nm(best.n)) + ' ' + where(NPCS[best.n].z > 300 ? 17 : NPCS[best.n].x, NPCS[best.n].z > 300 ? -14 : NPCS[best.n].z) : t('gd.free')); }
   // a villager who would tell more if they knew you better
   let hint = null; for (const qid in QUESTS) { const q = QUESTS[qid]; if (!q.trust || c.done[qid] || c.quests[qid] || (q.req && !q.req.every(r => c.done[r]))) continue; const hv = R.hearts(q.trust[0]); if (hv < q.trust[1] && (!hint || hv > hint.h)) hint = { n: q.trust[0], h: hv }; }
   if (hint && !id && !G.dim) out.push(t('gd.trust', nm(hint.n)));

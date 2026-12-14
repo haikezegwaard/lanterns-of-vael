@@ -6,20 +6,28 @@ export const LANTERNS = {
   marsh: { x: 108, z: 54, s: 1 },
   crest: { x: 24, z: -121, s: 1.8 },
 };
+// Other settlements: the ground is levelled like Brindel's (inner, outer radius). Harrowmere lies on the mainland, across the causeway.
+export const TOWNS = [{ id: 'harrow', c: [274, 18], r: [25, 40] }, { id: 'mirror', c: [92, -22], r: [9, 17] }, { id: 'woodend', c: [-50, 8], r: [8, 16] }];
+export const CAUSEWAY = [148, 34, 250, 24];
 export const PATHS = [
   [[0, 0], [-30, -8], [-62, -20], [-88, -30], [-104, -40]],
   [[0, 0], [34, 12], [64, 30], [92, 44], [108, 54]],
   [[0, 0], [-6, 40], [-16, 72], [-24, 84], [-24, 104]],
   [[0, 0], [10, -34], [30, -62], [27, -90], [24, -112]],
   [[30, -62], [40, -41]],
+  [[108, 54], [130, 44], [148, 34], [250, 24], [274, 18]], // the causeway to Harrowmere
+  [[274, 18], [290, -36], [302, -92]], [[274, 18], [296, 62], [322, 106]], [[274, 18], [332, 8], [394, 0]], // north to the Saltmarch, south to the Downs, east to the King's Gate
+  [[34, 12], [62, -4], [92, -22]], [[-30, -8], [-42, 2], [-50, 8]], // to the hamlets of Mirrormere and Woodend
 ];
 export const REGIONS = [
+  { id: 'mirror', c: [92, -22], r: 15 }, { id: 'woodend', c: [-50, 8], r: 14 },
   { id: 'village', c: [0, 0], r: 38 },
   { id: 'wood', c: PLACES.wood, r: 56, lantern: 'wood' },
   { id: 'marsh', c: PLACES.marsh, r: 54, lantern: 'marsh' },
   { id: 'hollow', c: PLACES.hollow, r: 36, lantern: 'crest' },
   { id: 'crest', c: PLACES.crest, r: 50, lantern: 'crest' },
   { id: 'lake', c: PLACES.lake, r: 30 },
+  { id: 'harrow', c: [274, 18], r: 40 }, { id: 'salt', c: [302, -92], r: 72 }, { id: 'downs', c: [322, 106], r: 72 }, { id: 'strait', c: [200, 28], r: 46 },
 ];
 export const HOUSES = [
   { x: -16, z: 8, w: 6, d: 5, h: 3.2, roof: 0xd8c8a0, wall: 0xf2ead8 },
@@ -29,8 +37,19 @@ export const HOUSES = [
   { x: 17, z: -14, w: 8, d: 6, h: 3.6, roof: 0xd8c098, wall: 0xfff2dc },
   { x: -20, z: -16, w: 6, d: 5, h: 3, roof: 0xe4d4a4, wall: 0xf4e8d0 },
   { x: -13, z: 24, w: 5, d: 5, h: 3, roof: 0xccc0a4, wall: 0xf6ecd8 },
-  { x: 28, z: -4, w: 3.6, d: 3.6, h: 6.5, roof: 0xb0a890, wall: 0xcfcac0 },
+  { x: 28, z: -4, w: 3.6, d: 3.6, h: 6.5, roof: 0xb0a890, wall: 0xcfcac0, tower: 1 },
+  // the outer lanes of Brindel (not entered; st: which of the seven house styles, c: the square the door looks at)
+  { x: -30, z: 8, w: 5, d: 4.6, h: 3, roof: 0xd2c29a, wall: 0xf4ecd8, st: 1 }, { x: -27, z: 28, w: 5.4, d: 5, h: 3.1, roof: 0xc4b890, wall: 0xf0e6d0, st: 2 }, { x: 27, z: 27, w: 5, d: 5, h: 3, roof: 0xdccba0, wall: 0xfaf0dc, st: 5 },
+  { x: 36, z: 24, w: 4.6, d: 4.6, h: 2.9, roof: 0xc8bc98, wall: 0xf2e8d4, st: 6 }, { x: 6, z: 35, w: 5.6, d: 4.8, h: 3.2, roof: 0xd8c8a0, wall: 0xf6ecd6, st: 0 }, { x: -21, z: 38, w: 5, d: 4.6, h: 3, roof: 0xcabb94, wall: 0xf0e4cc, st: 4 },
+  { x: 25, z: -29, w: 5.2, d: 5, h: 3.1, roof: 0xd0c098, wall: 0xf8eeda, st: 2 }, { x: -6, z: -36, w: 5, d: 4.8, h: 3, roof: 0xc6ba96, wall: 0xf2e8d2, st: 1 }, { x: 37, z: -20, w: 4.8, d: 4.6, h: 3, roof: 0xd6c69e, wall: 0xf4ead6, st: 6 },
+  // Harrowmere: grey roofs of driftwood and slate around the Star-post
+  ...[[262, 6, 1], [276, 1, 2], [289, 9, 5], [292, 26, 0], [281, 36, 6], [265, 34, 4]].map(([x, z, st], i) => ({ x, z, w: 5 + (i % 3) * .5, d: 4.8, h: 3 + (i % 2) * .3, roof: [0x9aa0a6, 0xa8a69c, 0x8e969e][i % 3], wall: [0xe6e8e2, 0xdfe2dc, 0xecebe2][i % 3], st, c: [274, 18] })),
+  // the hamlets: Mirrormere by the lake, Woodend at the edge of the Whisperwood
+  ...[[85, -16, 1], [100, -18, 6], [93, -31, 2]].map(([x, z, st]) => ({ x, z, w: 4.8, d: 4.6, h: 2.9, roof: 0xc8bc98, wall: 0xf0e8d6, st, c: [92, -22] })),
+  ...[[-57, 5, 4], [-45, 15, 1], [-55, 16, 5]].map(([x, z, st]) => ({ x, z, w: 4.8, d: 4.6, h: 2.9, roof: 0xb8a884, wall: 0xe8dcc4, st, c: [-50, 8] })),
 ];
+// places you can travel to like a lit Lantern, once you have been there
+export const WAYPOSTS = { harrow: { x: 271.5, z: 20.5 } };
 // home: the house (index in HOUSES) a villager goes into for the night, via: points to walk past on the way there.
 // path: where a villager goes during the day: [x, z, seconds to stay, what to do there ('talk', 'sit', 'work' = hammering), x/z to face]. They stop and turn to you when you come close.
 export const NPCS = {
@@ -42,18 +61,36 @@ export const NPCS = {
   roos: { x: 25, z: 2, look: 'guard', color: 0x4a6a9a, path: [[25, 2, 9, null, 40, 6], [25.2, -2.6, 6, null, 40, -3], [27, 5.2, 6, null, 40, 9]] },
   tobias: { x: -6.5, z: -15.5, look: 'scholar', color: 0x3f5f8f, home: 3, path: [[-6.5, -15.5, 12], [-4.2, -13.8, 7, 'talk', 0, 0]] },
   board: { x: 9, z: -8.5, look: 'board' },
+  // Harrowmere and the hamlets
+  sille: { x: 272.5, z: 16.2, look: 'tide', color: 0x4a7a9a, path: [[272.5, 16.2, 14, null, 274, 18], [268.6, 22.4, 9, null, 252, 30], [276.8, 20.4, 8]] },
+  dirk: { x: 263.4, z: 25.2, look: 'man2', color: 0x6a8a9a, shop: 'potion', path: [[263.4, 25.2, 16, 'work', 262, 27], [265.6, 23.6, 6]] },
+  hale: { x: 254.5, z: 24.6, look: 'guard2', color: 0x3a5a7a, path: [[254.5, 24.6, 10, null, 240, 24], [257.5, 20.6, 7, null, 240, 20], [256, 28.4, 7, null, 240, 30]] },
+  nelle: { x: 91.2, z: -24.6, look: 'woman3', color: 0x5a8aa8, path: [[91.2, -24.6, 14, null, 80, -30], [94.4, -22, 8], [89, -20.6, 9, 'work', 88, -19]] },
+  garn: { x: -49, z: 9.6, look: 'man2', color: 0x7a5a3a, path: [[-49, 9.6, 12, 'work', -47.6, 10.6], [-52.4, 7.4, 8], [-50.6, 11.8, 7]] },
   ilse: { x: -13.3, z: -6.9, look: 'tailor', color: 0xc46a8a, wardrobe: 1, ry: 1.09 }, // the seamstress, at her stall on the west side of the square
   hilde: { x: 676.6, z: 396.85, look: 'innkeep', color: 0x8a5a3a, shop: 'potion', ry: 0 }, // the innkeeper stands behind her bar inside the inn (room 4, see interiors.js)
 };
 // villagers without a name: they only make the village feel lived in
 // the wardrobe at Ilse's stall: [id, price]. Outfits are looks from RIG in models.js ('' = your class's own); owned things stay yours.
 export const WARDROBE = {
-  outfit: [['', 0], ['man', 0], ['woman3', 0], ['farmer', 3], ['woman2', 3], ['scholar', 5], ['innkeep', 5], ['smith', 8], ['guard', 15], ['warrior', 25], ['ranger', 25], ['mage', 25], ['druid', 25]],
+  outfit: [['', 0], ['man', 0], ['woman3', 0], ['farmer', 3], ['woman2', 3], ['scholar', 5], ['innkeep', 5], ['smith', 8], ['guard', 15], ['warrior', 25], ['ranger', 25], ['mage', 25], ['druid', 25], ['rogue', 25]],
   hat: [['', 0], ['straw', 0], ['wreath', 0], ['cap', 4], ['ears', 6], ['wizard', 12], ['helm', 20], ['crown', 50]],
   cape: [['', 0], ['grey', 0], ['red', 4], ['blue', 4], ['green', 4], ['black', 8], ['white', 8], ['royal', 35]],
   color: [0xc0392b, 0xe67e22, 0xf1c40f, 0x27ae60, 0x16a085, 0x2980b9, 0x8e44ad, 0xe84393, 0xecf0f1, 0x34495e, 0x8d6e4a, 0x7ed6df],
 };
 export const FOLK = [
+  // the watch on its rounds, children at play and people in the new lanes of Brindel
+  { look: 'guard', run: 0, path: [[30, 16, 5, null, 40, 20], [10, 30, 5, null, 12, 44], [-22, 26, 5, null, -34, 34], [-30, -2, 5, null, -44, -4], [-12, -30, 5, null, -14, -44], [22, -24, 5, null, 32, -34]] },
+  { look: 'guard2', path: [[-4, 40, 600, null, -6, 56]] }, { look: 'guard', path: [[-34, -8, 600, null, -50, -12]] }, { look: 'guard2', path: [[10, -38, 600, null, 12, -54]] },
+  { look: 'child', run: 1, rate: 1.2, path: [[8, 8, 2], [-7, 9, 1.5], [-8, -6, 2], [6, -7, 1.5], [12, 2, 3, 'talk', 0, 0]] }, { look: 'child2', run: 1, rate: 1.25, path: [[6, 9.5, 1.5], [-8.5, 7, 2], [-6, -8, 1.5], [8, -5, 2], [10.5, 3.6, 3, 'talk', 12, 2]] },
+  { look: 'woman2', path: [[-27, 12.5, 14, 'work', -30, 10], [-22, 20, 8], [-12, 14, 10, 'talk', -11.5, 7.5]] }, { look: 'man2', path: [[23, 23.5, 12, 'work', 27, 27], [31, 19, 9], [20, 12, 9, 'talk', 15, 13]] }, { look: 'farmer', path: [[3, 31, 15, 'work', 6, 35], [-8, 34, 8], [-16, 33, 10, 'work', -21, 38]] },
+  { look: 'woman3', path: [[21, -25, 12, 'work', 25, -29], [13, -22, 8, 'talk', 17, -14], [30, -18, 9]] },
+  // Harrowmere
+  { look: 'guard2', gr: 24, path: [[286, 14, 600, null, 300, 12]] }, { look: 'guard', gr: 24, path: [[270, 31, 9, null, 270, 44], [279, 28, 8, null, 290, 40], [268, 8, 8, null, 262, -6]] },
+  { look: 'woman3', path: [[267, 12, 12, 'work', 262, 6], [271, 22, 9, 'talk', 263.4, 25.2], [280, 14, 8]] }, { look: 'farmer', path: [[255, 33, 20, 'work', 250, 36], [259, 29, 8], [248.5, 33.4, 14, 'work', 244, 36]] }, { look: 'man2', path: [[284, 24, 12, 'work', 292, 26], [277, 30, 9, 'talk', 281, 36], [275, 12, 9]] }, { look: 'woman2', path: [[278, 21, 16, 'talk', 274, 18], [270, 26, 9]] },
+  // the hamlets
+  { look: 'guard', gr: 15, path: [[96, -26, 600, null, 108, -30]] }, { look: 'farmer', path: [[88, -19.6, 15, 'work', 85, -16], [96, -21, 9], [91.6, -28, 10, 'work', 93, -31]] },
+  { look: 'guard2', gr: 15, path: [[-46, 4, 600, null, -40, -6]] }, { look: 'smith', path: [[-53.4, 12.6, 14, 'work', -55, 14], [-47.6, 12, 9, 'work', -46.4, 13.4], [-51, 5, 8]] },
   { look: 'woman2', path: [[-4.2, 12.2, 7, null, -6, 10], [2.2, 8.6, 3], [10.2, 8, 8, 'talk', 13, 9], [4.5, 3.5, 5, null, 0, 0]] },
   { look: 'woman3', path: [[-2.6, -10.6, 600, 'talk', -1.1, -10.1]] }, { look: 'man2', path: [[-1.1, -10.1, 600, 'talk', -2.6, -10.6]], rate: .8 },
   { look: 'traveller', path: [[5.14, 5.98, 600, 'sit', 0, 0]], seat: 1 },
@@ -74,20 +111,27 @@ export const CLASSES = {
   warrior: { icon: '⚔️', ic: 'crossed-swords', wep: 'broadsword', role: ['tank', 'melee'], ease: 1, main: 'str', mark: 'w', attr: { str: 8, agi: 3, mag: 1, vit: 8 }, rec: ['str', 'vit'], hp: 112, hpL: 18.4, pow: 9.5, powL: 2.07, basic: 1, range: 3, melee: true, atkCd: .55, arm: 12, skills: ['cleave', 'shield', 'whirl'] },
   ranger: { icon: '🏹', ic: 'bowman', wep: 'pocket-bow', role: ['dps', 'far'], ease: 1, main: 'str', mark: 'r', attr: { str: 7, agi: 8, mag: 2, vit: 3 }, rec: ['str', 'agi'], hp: 93, hpL: 14.9, pow: 8.8, powL: 2.02, basic: 1, range: 20, atkCd: .62, arm: 5, skills: ['power', 'volley', 'eagle'], proj: 0xffe9a8 },
   mage: { icon: '🔮', ic: 'wizard-face', wep: 'wizard-staff', role: ['burst', 'control'], ease: 2, main: 'mag', mark: 'm', attr: { str: 1, agi: 4, mag: 10, vit: 5 }, rec: ['mag', 'vit'], hp: 82, hpL: 12.4, pow: 9.2, powL: 2.08, basic: .72, range: 18, atkCd: .78, arm: 3, skills: ['fireball', 'nova', 'meteor', 'blink'], proj: 0x8fd0ff },
+  rogue: { icon: '🗡️', ic: 'hooded-assassin', wep: 'daggers', role: ['dps', 'melee'], ease: 2, main: 'agi', mark: 'g', attr: { str: 5, agi: 10, mag: 1, vit: 4 }, rec: ['agi', 'vit'], hp: 88, hpL: 14, pow: 8.4, powL: 1.95, basic: .8, range: 2.7, melee: true, atkCd: .42, arm: 6, skills: ['stab', 'fan', 'smoke'] },
   druid: { icon: '🌿', ic: 'oak-leaf', wep: 'wood-stick', role: ['heal', 'support'], ease: 2, main: 'mag', mark: 'd', attr: { str: 3, agi: 3, mag: 8, vit: 6 }, rec: ['mag', 'vit'], hp: 94, hpL: 14.8, pow: 8.2, powL: 1.9, basic: .72, range: 16, atkCd: .72, arm: 6, skills: ['mend', 'roots', 'bloom', 'bark'], proj: 0x9dff8a },
 };
 export const SKILLS = {
   cleave: { ic: 'axe-swing', cd: 4, cost: 20, lvl: 1 }, shield: { ic: 'vibrating-shield', cd: 14, cost: 15, lvl: 3 }, whirl: { ic: 'whirlwind', cd: 15, cost: 35, lvl: 6 },
   power: { ic: 'on-target', cd: 5, cost: 20, lvl: 1 }, volley: { ic: 'arrow-cluster', cd: 11, cost: 30, lvl: 3 }, eagle: { ic: 'eagle-emblem', cd: 20, cost: 25, lvl: 6 },
   fireball: { ic: 'fireball', cd: 4, cost: 22, lvl: 1 }, nova: { ic: 'ice-spell-cast', cd: 13, cost: 30, lvl: 3 }, meteor: { ic: 'meteor-impact', cd: 18, cost: 40, lvl: 6 }, blink: { ic: 'teleport', cd: 9, cost: 15, lvl: 2 },
+  stab: { ic: 'backstab', cd: 6, cost: 20, lvl: 1 }, fan: { ic: 'thrown-daggers', cd: 10, cost: 30, lvl: 3 }, smoke: { ic: 'smoke-bomb', cd: 18, cost: 20, lvl: 6 },
   mend: { ic: 'healing', cd: 6, cost: 25, lvl: 1 }, roots: { ic: 'plant-roots', cd: 11, cost: 25, lvl: 3 }, bloom: { ic: 'lotus-flower', cd: 20, cost: 40, lvl: 6 }, bark: { ic: 'tree-branch', cd: 16, cost: 25, lvl: 2 },
 };
 // Party auras: every hero strengthens all friends within 30 m. Two heroes of the same class give the same aura once, so mixed parties are stronger.
-export const AURAS = { warrior: { ic: 'checked-shield', c: '#8ab8ff' }, ranger: { ic: 'targeting', c: '#ffd060' }, mage: { ic: 'crystal-ball', c: '#b08aff' }, druid: { ic: 'oak-leaf', c: '#7adf6a' } };
+export const AURAS = { warrior: { ic: 'checked-shield', c: '#8ab8ff' }, ranger: { ic: 'targeting', c: '#ffd060' }, mage: { ic: 'crystal-ball', c: '#b08aff' }, druid: { ic: 'oak-leaf', c: '#7adf6a' }, rogue: { ic: 'running-ninja', c: '#c8ccd8' } };
 // Combo marks: a skill leaves its class's mark on an enemy for a few seconds; a hit from a hero of ANOTHER class sets off a combo.
-export const MARKS = { w: { cls: 'warrior', c: 0xffb070 }, r: { cls: 'ranger', c: 0xffe060 }, m: { cls: 'mage', c: 0x8fe0ff }, d: { cls: 'druid', c: 0x7adf6a } };
+export const MARKS = { w: { cls: 'warrior', c: 0xffb070 }, r: { cls: 'ranger', c: 0xffe060 }, m: { cls: 'mage', c: 0x8fe0ff }, d: { cls: 'druid', c: 0x7adf6a }, g: { cls: 'rogue', c: 0xc8ccd8 } };
 // Talent trees: 3 paths per class, 3 talents per path: [id, icon, max rank, effect per rank]. The 2nd needs 2 points in its path, the 3rd needs 5.
 export const TREES = {
+  rogue: {
+    shadow: [['g_edge', 'plain-dagger', 3, { pow: .05 }], ['g_ambush', 'backstab', 2, { sk_stab: .2, cd_stab: .1 }], ['g_vein', 'bleeding-wound', 1, { leech: .06 }]],
+    trick: [['g_feet', 'sprint', 3, { spd: .03, cdr: .03 }], ['g_smoke', 'smoke-bomb', 2, { cd_smoke: .15, sk_smoke: .25 }], ['g_knives', 'thrown-daggers', 1, { sk_fan: .35 }]],
+    luck: [['g_eye', 'targeting', 3, { crit: 3 }], ['g_crew', 'domino-mask', 2, { aura: .5 }], ['g_open', 'cracked-shield', 1, { combo: .3 }]],
+  },
   warrior: {
     guard: [['w_skin', 'heart-plus', 3, { hp: .05 }], ['w_wall', 'vibrating-shield', 2, { cd_shield: .12, sk_shield: .25 }], ['w_second', 'heart-wings', 1, { second: 1 }]],
     fury: [['w_edge', 'broadsword', 3, { pow: .05 }], ['w_butcher', 'axe-swing', 2, { sk_cleave: .2, sk_whirl: .15 }], ['w_blood', 'bleeding-wound', 1, { leech: .06 }]],
@@ -110,7 +154,7 @@ export const TREES = {
   },
 };
 export const TREE_NEED = [0, 2, 5];
-export const MAX_LVL = 12;
+export const MAX_LVL = 15;
 export const xpFor = l => 60 + l * l * 40;
 
 // ---- Story depth: three ways to be a hero, trust, and decisions the whole Company lives with ----
@@ -135,6 +179,8 @@ export const ENEMIES = {
   wisp: { model: 'wisp', hp: 42, dmg: 8.5, spd: 3, range: 13, atk: 2.1, aggro: 15, xp: 1.3, ranged: 0x9fe8ff },
   marshmother: { model: 'blob', tint: 0x234f3c, eye: 0xd8ff6a, crown: true, scale: 4.2, hp: 2400, dmg: 12, spd: 2.5, range: 5, atk: 2, aggro: 20, xp: 14, boss: true, coop: true, tele: { r: 7.5, every: 6.5, mult: 1.8 }, summon: { type: 'mireling', n: 2, at: [.75, .5, .25] }, respawn: 240 },
   bat: { model: 'bat', hp: 36, dmg: 6.5, spd: 5.6, range: 1.9, atk: 1.1, aggro: 13, xp: 1.1 },
+  tidecrawler: { model: 'blob', tint: 0x2a6a78, eye: 0xa8f4ff, hp: 52, dmg: 6.5, spd: 3.7, range: 1.8, atk: 1.4, aggro: 12, xp: 1.2 },
+  ashling: { model: 'blob', tint: 0x4a4444, eye: 0xff9a4a, hp: 58, dmg: 7, spd: 3.4, range: 1.8, atk: 1.5, aggro: 12, xp: 1.3 },
   hollow: { model: 'hollow', hp: 84, dmg: 9.5, spd: 3.6, range: 2.5, atk: 1.5, aggro: 13, xp: 1.6 },
   golem: { model: 'golem', hp: 2700, dmg: 13, spd: 2.6, range: 4.4, atk: 2.2, aggro: 20, xp: 14, boss: true, coop: true, tele: { r: 7.5, every: 6.5, mult: 2 }, respawn: 240 },
   warden: { model: 'warden', hp: 3800, dmg: 13, spd: 3.5, range: 4.4, atk: 1.9, aggro: 26, xp: 22, boss: true, coop: true, tele: { r: 8, every: 6, mult: 2, multi: 3 }, summon: { type: 'gloomling', n: 3, at: [.66, .33] }, respawn: 300 },
@@ -145,7 +191,7 @@ export const eXp = (type, lvl) => Math.round((10 + lvl * 5) * ENEMIES[type].xp);
 
 // type, level, x, z, count, scatter radius
 export const SPAWNS = [
-  ['gloomling', 1, 38, -18, 4, 9], ['gloomling', 1, -34, 30, 4, 9], ['gloomling', 2, 22, 52, 4, 10], ['gloomling', 2, -44, -34, 3, 8],
+  ['gloomling', 1, 58, -14, 4, 9], ['gloomling', 1, -52, 42, 4, 9], ['gloomling', 2, 22, 52, 4, 10], ['gloomling', 2, -44, -34, 3, 8],
   ['boar', 2, -50, 60, 3, 10], ['boar', 3, 34, 80, 3, 10], ['boar', 3, -70, 44, 2, 8],
   ['wolf', 3, -68, -8, 3, 8], ['wolf', 4, -84, -54, 3, 8], ['wolf', 4, -112, -14, 3, 8], ['wolf', 3, -74, -40, 2, 6],
   ['thornling', 4, -96, -30, 3, 6], ['thornling', 5, -114, -44, 2, 5], ['thornguard', 5, -100, -47, 1, 0],
@@ -154,6 +200,10 @@ export const SPAWNS = [
   ['bat', 7, -32, 104, 3, 5], ['bat', 7, -12, 116, 3, 5], ['hollow', 8, -34, 114, 2, 4], ['hollow', 8, -14, 106, 2, 4], ['golem', 8, -24, 121, 1, 0],
   ['hollow', 9, 31, -86, 3, 6], ['hollow', 9, 8, -96, 3, 6], ['wisp', 9, 42, -104, 2, 5], ['hollow', 10, 10, -116, 2, 4], ['warden', 10, 24, -109, 1, 0],
   ['bat', 8, 27, -80, 3, 5],
+  // the mainland: the Saltmarch in the north, the Ashen Downs in the south
+  ['tidecrawler', 11, 262, -40, 4, 9], ['tidecrawler', 11, 300, -58, 4, 9], ['tidecrawler', 12, 280, -96, 4, 9], ['wolf', 12, 322, -72, 3, 8], ['wolf', 12, 340, -110, 3, 8], ['wisp', 12, 300, -124, 3, 7], ['tidecrawler', 13, 318, -140, 4, 8], ['hollow', 13, 352, -40, 2, 5],
+  ['boar', 11, 300, 58, 3, 9], ['ashling', 12, 276, 84, 4, 9], ['ashling', 12, 318, 92, 4, 9], ['bat', 12, 344, 70, 3, 6], ['ashling', 13, 300, 128, 4, 9], ['hollow', 13, 336, 124, 3, 6], ['hollow', 14, 322, 150, 3, 6], ['wisp', 13, 362, 96, 2, 5],
+  ['hollow', 14, 372, 10, 3, 6], ['hollow', 14, 380, -14, 2, 5],
 ];
 
 // ---- Items ----
@@ -210,6 +260,12 @@ export const QUESTS = {
   t5: { type: 'side', coop: true, giver: 'roos', lvl: 3, trust: ['roos', 2], obj: [{ t: 'talk', npc: 'joris' }, { t: 'talk', npc: 'bram' }, { t: 'talk', npc: 'hilde' }, { t: 'event', ev: 'defend', n: 1, at: [25, 2] }], rw: { xp: 450, gold: 60 } },
   t6: { type: 'side', giver: 'joris', lvl: 2, trust: ['joris', 2], obj: [{ t: 'kill', e: 'boar', n: 5, at: [-46, -4] }, { t: 'item', i: 'herb', n: 3 }], rw: { xp: 280, gold: 35, potions: 2 } },
   t7: { type: 'side', giver: 'hilde', lvl: 2, trust: ['hilde', 1], obj: [{ t: 'item', i: 'mushroom', n: 4 }, { t: 'talk', npc: 'wil' }], rw: { xp: 240, gold: 45 } },
+  // act 2 begins: the road east
+  m6: { type: 'main', giver: 'mara', lvl: 10, req: ['m5'], obj: [{ t: 'talk', npc: 'sille', at: [272.5, 16.2] }], rw: { xp: 900, gold: 80 } },
+  m7: { type: 'main', giver: 'sille', lvl: 11, req: ['m6'], obj: [{ t: 'kill', e: 'tidecrawler', n: 8, at: [290, -70] }, { t: 'talk', npc: 'hale' }], rw: { xp: 1400, gold: 120, item: ['weapon', 3] } },
+  x1: { type: 'side', giver: 'nelle', lvl: 3, obj: [{ t: 'use', o: 'bell', at: [62, -46] }], rw: { xp: 420, gold: 50, potions: 3 } },
+  x2: { type: 'side', coop: true, giver: 'garn', lvl: 3, obj: [{ t: 'kill', e: 'wolf', n: 6, at: [-72, -14] }, { t: 'kill', e: 'thornling', n: 4, at: [-98, -32] }], rw: { xp: 480, gold: 55, item: ['chest', 2] } },
+  x3: { type: 'side', giver: 'dirk', lvl: 11, req: ['m6'], obj: [{ t: 'kill', e: 'ashling', n: 6, at: [296, 88] }, { t: 'item', i: 'ore', n: 4 }], rw: { xp: 1100, gold: 110, potions: 4 } },
   c1: { type: 'coop', coop: true, repeat: true, giver: 'roos', lvl: 2, obj: [{ t: 'event', ev: 'defend', n: 1, at: [25, 2] }], rw: { xpL: 45, gold: 40 } },
   c2: { type: 'coop', coop: true, giver: 'roos', lvl: 7, req: ['m2'], obj: [{ t: 'kill', e: 'marshmother', n: 1, at: [100, 76] }], rw: { xp: 900, gold: 120, item: ['head', 2] } },
   b1: { type: 'bounty', repeat: true, giver: 'board', lvl: 1, obj: [{ t: 'kill', e: 'gloomling', n: 8, at: [22, 52] }], rw: { xpL: 28, gold: 15 } },
