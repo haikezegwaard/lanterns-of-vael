@@ -29,19 +29,21 @@ export const REGIONS = [
   { id: 'lake', c: PLACES.lake, r: 30 },
   { id: 'harrow', c: [274, 18], r: 40 }, { id: 'salt', c: [302, -92], r: 72 }, { id: 'downs', c: [322, 106], r: 72 }, { id: 'strait', c: [200, 28], r: 46 },
 ];
+// which way a house looks: towards the point c it was given, else towards the middle of Brindel's square
+export const facing = H => { const C = H.c || [0, 0], L = Math.hypot(C[0] - H.x, C[1] - H.z) || 1; return [(C[0] - H.x) / L, (C[1] - H.z) / L]; };
 export const HOUSES = [
-  // Brindel's old houses round the square. up: two storeys, base: stone ground floor, rf: tile | slate | wood (else thatch), steep: roof pitch
-  { x: -16, z: 8, w: 6, d: 5, h: 3.2, roof: 0xd8c8a0, wall: 0xe9cf96 },
-  { x: 15, z: 13, w: 5, d: 5, h: 3, roof: 0xc8c0a0, wall: 0xfff6e6, base: 1 },
-  { x: 8, z: 21, w: 5.5, d: 4.5, h: 3, roof: 0xe0cca0, wall: 0xd3dcc0, rf: 'wood' },
-  { x: -10, z: -21, w: 6, d: 6, h: 5.4, roof: 0xb8b4a8, wall: 0xe8e4dc, up: 1, rf: 'slate', steep: 1.15 },
-  { x: 17, z: -14, w: 8, d: 6, h: 5.2, roof: 0xd8c098, wall: 0xf0d9b0, up: 1, rf: 'tile' },
-  { x: -20, z: -16, w: 6, d: 5, h: 3, roof: 0xe4d4a4, wall: 0xe2b79c },
-  { x: -13, z: 24, w: 5, d: 5, h: 3, roof: 0xccc0a4, wall: 0xf6ecd8, base: 1, rf: 'tile' },
+  // Brindel's market place: the old houses stand in four straight rows facing it (c: the point their door looks at). up: two storeys, base: stone ground floor, rf: tile | slate | wood (else thatch), steep: roof pitch
+  { x: -20, z: 7.5, c: [-8, 7.5], w: 6, d: 5, h: 3.2, roof: 0xd8c8a0, wall: 0xe9cf96 },
+  { x: 19.5, z: 15.2, c: [8, 15.2], w: 5, d: 5, h: 3, roof: 0xc8c0a0, wall: 0xfff6e6, base: 1 },
+  { x: 8.5, z: 22, c: [8.5, 10], w: 5.5, d: 4.5, h: 3, roof: 0xe0cca0, wall: 0xd3dcc0, rf: 'wood' },
+  { x: -10, z: -21.5, c: [-10, -8], w: 6, d: 6, h: 5.4, roof: 0xb8b4a8, wall: 0xe8e4dc, up: 1, rf: 'slate', steep: 1.15 },
+  { x: 17.8, z: -20.5, c: [17.8, -8], w: 8.6, d: 6, h: 5.6, roof: 0xd8c098, wall: 0xf0d9b0, up: 1, rf: 'tile' }, // the inn: the biggest house on the market
+  { x: -20.5, z: -14.5, c: [-8, -14.5], w: 6, d: 5, h: 3, roof: 0xe4d4a4, wall: 0xe2b79c },
+  { x: -13, z: 22.5, c: [-13, 10], w: 5, d: 5, h: 3, roof: 0xccc0a4, wall: 0xf6ecd8, base: 1, rf: 'tile' },
   { x: 28, z: -4, w: 3.6, d: 3.6, h: 6.5, roof: 0xb0a890, wall: 0xcfcac0, tower: 1 },
   // Brindel's four streets: houses stand in rows along the roads out of the square, doors on the street (c: the point of the road they face; st: house style)
-  { x: 27.1, z: 16.2, c: [29.2, 10.3], w: 5.4, d: 5, h: 3.1, roof: 0xc4b890, wall: 0xe9cf96, st: 2, rf: 'tile' }, { x: 40.8, z: 7.8, c: [38.7, 13.7], w: 5, d: 4.6, h: 5, roof: 0xd2c29a, wall: 0xf4ecd8, st: 1, up: 1, base: 1 },
-  { x: 36.6, z: 19.5, c: [38.7, 13.7], w: 4.6, d: 4.6, h: 2.9, roof: 0xc8bc98, wall: 0xc9d6c0, st: 6 },
+  { x: 31.9, z: 17.8, c: [33.9, 12], w: 5.4, d: 5, h: 3.1, roof: 0xc4b890, wall: 0xe9cf96, st: 2, rf: 'tile' }, { x: 40.8, z: 7.8, c: [38.7, 13.7], w: 5, d: 4.6, h: 5, roof: 0xd2c29a, wall: 0xf4ecd8, st: 1, up: 1, base: 1 },
+  { x: 40.3, z: 20.8, c: [42.4, 15], w: 4.6, d: 4.6, h: 2.9, roof: 0xc8bc98, wall: 0xc9d6c0, st: 6 },
   { x: -30.3, z: -14.5, c: [-31.9, -8.5], w: 5, d: 4.8, h: 3, roof: 0xdccba0, wall: 0xe2b79c, st: 5, rf: 'slate', steep: 1.2 }, { x: -33.5, z: -2.5, c: [-31.9, -8.5], w: 5.6, d: 4.8, h: 5.2, roof: 0xd8c8a0, wall: 0xf6ecd6, st: 0, up: 1, rf: 'wood' },
   { x: 1.1, z: 34.5, c: [-5, 33.6], w: 5, d: 4.6, h: 3, roof: 0xcabb94, wall: 0xd9c7a2, st: 4, base: 1 }, { x: -12.3, z: 40.6, c: [-6.2, 41.5], w: 5.2, d: 5, h: 3.1, roof: 0xd0c098, wall: 0xf0e4cc, st: 2, rf: 'tile', steep: 1.15 },
   { x: 14.9, z: -29, c: [9, -30.7], w: 5, d: 4.8, h: 4.9, roof: 0xc6ba96, wall: 0xbfcbd6, st: 1, up: 1, rf: 'slate' }, { x: 3.1, z: -32.4, c: [9, -30.7], w: 4.8, d: 4.6, h: 3, roof: 0xd6c69e, wall: 0xf4ead6, st: 6 },
@@ -50,6 +52,9 @@ export const HOUSES = [
   // the hamlets: Mirrormere by the lake, Woodend at the edge of the Whisperwood
   ...[[85, -16, 1], [100, -18, 6], [93, -31, 2]].map(([x, z, st]) => ({ x, z, w: 4.8, d: 4.6, h: 2.9, roof: 0xc8bc98, wall: 0xf0e8d6, st, c: [92, -22] })),
   ...[[-57, 5, 4], [-45, 15, 1], [-55, 16, 5]].map(([x, z, st]) => ({ x, z, w: 4.8, d: 4.6, h: 2.9, roof: 0xb8a884, wall: 0xe8dcc4, st, c: [-50, 8] })),
+  // three more on the market place, closing the rows (not entered; kept at the end so every older house keeps its number)
+  { x: -2.2, z: -21, c: [-2.2, -8], w: 5, d: 4.8, h: 5, roof: 0xd2c29a, wall: 0xe6c88c, st: 1, up: 1, rf: 'tile' }, { x: -20.5, z: 14.6, c: [-8, 14.6], w: 4.8, d: 4.6, h: 3, roof: 0xc8bc98, wall: 0xcdd8c2, st: 6 },
+  { x: 15.8, z: 22.2, c: [15.8, 10], w: 5, d: 4.8, h: 3.1, roof: 0xcabb94, wall: 0xf2e8d4, st: 2, base: 1, rf: 'slate' },
 ];
 // places you can travel to like a lit Lantern, once you have been there
 export const WAYPOSTS = { harrow: { x: 271.5, z: 20.5 } };

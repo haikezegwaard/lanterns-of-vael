@@ -605,7 +605,7 @@ export class World {
     const S = 16, R = rng((cx * 73856093) ^ (cz * 19349663) ^ 0x5bd1), n = Math.round(S * S * (this.Q.high ? 3.4 : 1.5)), list = [], c = new THREE.Color();
     for (let i = 0; i < n; i++) {
       const x = (cx + R()) * S, z = (cz + R()) * S, h = height(x, z), r1 = R(), r2 = R(), r3 = R(); if (h < .5 || h > 17.5) continue;
-      const pd = pathDist(x, z); if (pd < 1.7 + r1 * .8 || Math.hypot(x, z) < 12.5) continue;
+      const pd = pathDist(x, z); if (pd < 1.7 + r1 * .8 || Math.hypot(x, z) < 16.6) continue;
       const B = biome(x, z); if (B.hollow > .45 || (B.crest > .55 && r1 < .75) || (B.forest > .5 && r1 < .35)) continue;
       if (Math.abs(height(x + .7, z) - h) + Math.abs(height(x, z + .7) - h) > .95) continue;
       const tall = B.marsh > .4 ? 1.9 : B.forest > .5 ? .8 : 1, s = (.55 + r2 * .65);

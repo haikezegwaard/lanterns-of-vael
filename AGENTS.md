@@ -146,6 +146,10 @@ The owner found the world "blocky, not true to nature, clunky". What changed, an
   wall colours. Brindel is now a crossroads village: the nine newer houses stand in rows along the four streets (their `c` is the road point their
   door faces), each with a fenced back garden; the ring street is gone. The eight old houses round the square did not move (story, interiors and
   NPC spots hang on them). Villagers whose walks were laid along the old ring street were not re-routed.
+- **Round 21**: Brindel's market place. The seven old houses now stand in four straight rows facing a paved market place (radius 15.7) instead
+  of in a ring looking at its middle; each has `c`, and `facing(H)` in `data.js` is the one place that says which way a house looks (interiors,
+  Christmas wreaths and stepping stones use it). Three filler houses close the rows; they sit at the END of `HOUSES` so no older house changed
+  its number. The inn (house 4) is the largest building. The NPC spots did not move.
 - Never put a `//` comment inside a one-line shader string or a one-line arrow function: it silently comments out the rest of the line.
 
 Not checked on any real device: frame rate, loading time of the extra 4 MB, memory on phones.

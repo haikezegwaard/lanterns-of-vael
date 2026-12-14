@@ -2,7 +2,7 @@
 // market stalls, lamp posts, benches, flower boxes, bunting and all the small things that make it feel lived in.
 // Everything is static geometry merged into the world's material batches.
 import * as THREE from 'three';
-import { HOUSES } from './data.js';
+import { HOUSES, facing } from './data.js';
 import { M, GEO, glowSprite, height } from './world.js';
 
 const TAU = Math.PI * 2, Wd = 0x4a3b2c, Wl = 0x6b5a48, Wp = 0x7c6a54;
@@ -132,11 +132,12 @@ export function buildVillage(W, B) {
 
   // ---------- the square ----------
   // cobbles, a ring of darker setts round the well-worn middle and a low kerb; loose stones round the rim soften the edge into the grass
-  put(CB, new THREE.CylinderGeometry(9.25, 9.35, .1, 72), 0xb4ada1, null, M(0, vy - .02, 0)); put(CB, new THREE.CylinderGeometry(4.4, 4.45, .1, 56), 0xcfc8bb, null, M(0, vy - .008, 0));
-  put(ST, new THREE.TorusGeometry(9.25, .13, 6, 96), 0xbdb6a9, null, M(0, vy + .015, 0, 1, 1, .5, 0, Math.PI / 2)); put(ST, new THREE.TorusGeometry(4.45, .09, 5, 64), 0x8f897e, null, M(0, vy + .03, 0, 1, 1, .4, 0, Math.PI / 2));
-  for (let i = 0; i < 150; i++) { const a = R() * TAU, r = 9.3 + R() * R() * .9, sz = .22 + R() * .3; put(CB, FLAG, [0x9d968a, 0xb6afa2, 0xa39c90, 0xc0b9ac][i % 4], null, M(Math.sin(a) * r, vy - .03, Math.cos(a) * r, sz, .1 + R() * .06, sz * (.7 + R() * .5), R() * 3)); }
+  put(CB, new THREE.CylinderGeometry(15.7, 15.8, .1, 96), 0x9c968b, null, M(0, vy - .012, 0)); // the market place itself, paved out to the house fronts
+  put(CB, new THREE.CylinderGeometry(9.25, 9.35, .1, 72), 0xb4ada1, null, M(0, vy + .004, 0)); put(CB, new THREE.CylinderGeometry(4.4, 4.45, .1, 56), 0xcfc8bb, null, M(0, vy + .016, 0));
+  put(ST, new THREE.TorusGeometry(9.25, .13, 6, 96), 0xbdb6a9, null, M(0, vy + .04, 0, 1, 1, .5, 0, Math.PI / 2)); put(ST, new THREE.TorusGeometry(4.45, .09, 5, 64), 0x8f897e, null, M(0, vy + .055, 0, 1, 1, .4, 0, Math.PI / 2));
+  for (let i = 0; i < 150; i++) { const a = R() * TAU, r = 15.75 + R() * R() * .9, sz = .22 + R() * .3; put(CB, FLAG, [0x9d968a, 0xb6afa2, 0xa39c90, 0xc0b9ac][i % 4], null, M(Math.sin(a) * r, vy - .03, Math.cos(a) * r, sz, .1 + R() * .06, sz * (.7 + R() * .5), R() * 3)); }
   // stepping stones from the square to every door and along the lanes
-  HOUSES.forEach((H, hi) => { if (hi >= 7) return; const L = Math.hypot(H.x, H.z), ux = H.x / L, uz = H.z / L, r1 = L - H.d / 2 - 1.6; for (let r = 9.8; r < r1; r += .85) put(B.RK, FLAG, [0xd6d2c8, 0xe4e0d6, 0xc8c4ba][Math.round(r * 3) % 3], null, M(ux * r + (R() - .5) * .3, vy - .03, uz * r + (R() - .5) * .3, .66 + R() * .22, .13, .52 + R() * .22, R() * 3)); });
+  HOUSES.forEach((H, hi) => { if (hi >= 7) return; const [fx, fz] = facing(H), qx = H.x + fx * (H.d / 2 + 1.6), qz = H.z + fz * (H.d / 2 + 1.6), L = Math.hypot(qx, qz), ux = qx / L, uz = qz / L, r1 = L; for (let r = 16.2; r < r1; r += .85) put(B.RK, FLAG, [0xd6d2c8, 0xe4e0d6, 0xc8c4ba][Math.round(r * 3) % 3], null, M(ux * r + (R() - .5) * .3, vy - .03, uz * r + (R() - .5) * .3, .66 + R() * .22, .13, .52 + R() * .22, R() * 3)); });
 
   // well with a shingled round roof, bucket and crank
   { const x = -6, z = 10; put(ST, CYL20, 0xc6c0b4, null, M(x, vy + .45, z, 2.2, .9, 2.2)); put(ST, RING, 0xd6d0c4, null, M(x, vy + .9, z, 2.2, 2.2, 1.6, 0, Math.PI / 2)); put(IR, CYL20, 0x0e1c26, null, M(x, vy + .84, z, 1.6, .1, 1.6));

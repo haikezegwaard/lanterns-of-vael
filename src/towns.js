@@ -42,7 +42,7 @@ export function build(W) {
   const g = W.group('towns'), K = kit(W, g), { put, ST, WD, PL, RF, IR, CL } = K;
   // ---------------- streets ----------------
   // Brindel: a crossroads village. Four paved streets leave the square; the newer houses stand in rows along them, each with a path from its door to the street
-  for (const [dx, dz] of [[-30, -8], [34, 12], [-6, 40], [10, -34]]) { const L = Math.hypot(dx, dz); street(K, [[dx / L * 10.5, dz / L * 10.5], [dx / L * 47, dz / L * 47]], 2.9); }
+  for (const [dx, dz] of [[-30, -8], [34, 12], [-6, 40], [10, -34]]) { const L = Math.hypot(dx, dz); street(K, [[dx / L * 15.2, dz / L * 15.2], [dx / L * 47, dz / L * 47]], 2.9); }
   // behind every street house a fenced back garden
   HOUSES.forEach((H, i) => { if (i < 8 || i > 16) return; const C = H.c, L = Math.hypot(C[0] - H.x, C[1] - H.z), nx = (C[0] - H.x) / L, nz = (C[1] - H.z) / L, bx = H.x - nx * (H.d / 2 + 3.4), bz = H.z - nz * (H.d / 2 + 3.4), hw = H.w / 2 + 1.3, ax = bx - nz * hw, az = bz + nx * hw, cx = bx + nz * hw, cz = bz - nx * hw; fence(K, ax, az, cx, cz); fence(K, ax, az, ax + nx * 2.6, az + nz * 2.6); fence(K, cx, cz, cx + nx * 2.6, cz + nz * 2.6); barrel(K, H.x - nz * (H.w / 2 + .7), H.z + nx * (H.w / 2 + .7)); });
   HOUSES.forEach((H, i) => { if (i < 8) return; const C = H.c || [0, 0]; if (C[0] === 0 && C[1] === 0) doorLane(K, H, Math.max(3, Math.hypot(H.x, H.z) - H.d / 2 - 31.5)); else if (C[0] === 274) doorLane(K, H, Math.max(2, Math.hypot(H.x - 274, H.z - 18) - H.d / 2 - 8.2)); else doorLane(K, H, 3.2, 1.4); });

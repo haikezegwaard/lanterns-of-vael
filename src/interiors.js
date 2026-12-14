@@ -2,7 +2,7 @@
 // floor, furniture and four walls. A wall hides itself while the camera is behind it, so you always look into the room.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { HOUSES } from './data.js';
+import { HOUSES, facing } from './data.js';
 import { M, GEO, Batch } from './world.js';
 import { BARREL, POT, HOOP } from './village.js';
 
@@ -21,7 +21,7 @@ export function buildInteriors(W) {
   const voidMat = new THREE.MeshBasicMaterial({ color: 0x0d0a08, fog: false });
   ROOMS.forEach((S, i) => {
     const H = HOUSES[i], [cx, cz] = roomAt(i), { w, d } = S, hh = 3.1, g = new THREE.Group(); g.position.set(cx, FLOOR, cz); g.visible = false; sc.add(g);
-    const L = Math.hypot(H.x, H.z), ux = -H.x / L, uz = -H.z / L; // from the house toward the square: that is where its door is
+    const [ux, uz] = facing(H); // the way the house looks: that is where its door is
     const rm = { i, kind: S.kind, keeper: S.keeper, g, x: cx, z: cz, w, d, dx: H.x + ux * (H.d / 2 + 1), dz: H.z + uz * (H.d / 2 + 1), ox: H.x + ux * (H.d / 2 + 2.4), oz: H.z + uz * (H.d / 2 + 2.4), ory: Math.atan2(ux, uz), walls: [], fire: [0, 0], counter: null };
     const set = () => ({ wood: new Batch(.45), plaster: new Batch(.28), stone: new Batch(.3), iron: new Batch(.8), thatch: new Batch(.4), glow: [], win: [] });
     const finish = (B, parent) => {
