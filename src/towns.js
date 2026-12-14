@@ -12,13 +12,23 @@ const lathe = (pts, seg = 16) => new THREE.LatheGeometry(pts.map(p => new THREE.
 const MILL = lathe([[0, 0], [2.5, 0], [2.3, 2], [1.9, 5], [1.6, 7.4], [0, 7.4]]), CAP = lathe([[0, 1.9], [.9, 1.5], [1.75, .5], [1.95, 0], [0, 0]]), HULL = (() => { const g = new THREE.SphereGeometry(.5, 14, 8, 0, 6.283, 1.571, 1.571); g.scale(1, 1, 1); return g; })();
 let sails = null, bellGlow = null;
 const fence = (K, x1, z1, x2, z2) => { const L = Math.hypot(x2 - x1, z2 - z1), n = Math.max(1, Math.round(L / 1.6)), ry = Math.atan2(-(z2 - z1), x2 - x1); for (let i = 0; i <= n; i++) { const x = x1 + (x2 - x1) * i / n, z = z1 + (z2 - z1) * i / n; K.put(K.WD, GEO.cyl, Wd, null, M(x, height(x, z) + .5, z, .1, 1, .1)); } for (const yy of [.45, .82]) K.put(K.WD, GEO.box, Wl, null, M((x1 + x2) / 2, height((x1 + x2) / 2, (z1 + z2) / 2) + yy, (z1 + z2) / 2, L, .07, .05, ry)); K.W.addBox((x1 + x2) / 2, (z1 + z2) / 2, L / 2, .12, ry, height((x1 + x2) / 2, (z1 + z2) / 2) + 1); };
-// ---- streets: cobbles laid stone by stone along a line of points ----
-const HEX = new THREE.CircleGeometry(.5, 6).rotateX(-Math.PI / 2), COB = [0xaaa397, 0xbab3a6, 0x9f988c, 0xb2ab9e, 0xa49d90];
+// ---- streets: a paved ribbon that follows the ground, with loose stones along both edges so it never ends in a ruled line ----
+const EDGE = new THREE.SphereGeometry(.5, 9, 4, 0, 6.2832, 0, 1.5708), COB = [0xaaa397, 0xbab3a6, 0x9f988c, 0xb2ab9e, 0xa49d90];
 let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-const cob = (K, x, z) => { const px = x + (rnd() - .5) * .22, pz = z + (rnd() - .5) * .22, s = .66 + rnd() * .24; K.put(K.ST, HEX, COB[Math.floor(rnd() * 5)], null, M(px, height(px, pz) + .04, pz, s, 1, s, rnd() * 6)); };
-const street = (K, pts, w = 2.3) => { let row = 0; for (let i = 0; i < pts.length - 1; i++) { const [ax, az] = pts[i], [bx, bz] = pts[i + 1], L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(L / .64)), ux = (bx - ax) / L, uz = (bz - az) / L, m = Math.max(1, Math.round(w / .68));
-    for (let k = 0; k < n; k++, row++) for (let j = 0; j < m; j++) { const off = (j - (m - 1) / 2) * .68 + (row % 2 ? .17 : -.17); cob(K, ax + ux * L * k / n - uz * off, az + uz * L * k / n + ux * off); } } };
-const plaza = (K, x, z, r0, r1) => { for (let r = r0; r < r1; r += .64) { const n = Math.round(6.283 * r / .7); for (let i = 0; i < n; i++) { const a = i / n * 6.283 + r; cob(K, x + Math.sin(a) * r, z + Math.cos(a) * r); } } };
+const edgeStone = (K, x, z) => { const px = x + (rnd() - .5) * .3, pz = z + (rnd() - .5) * .3, s = .26 + rnd() * .3; K.put(K.CB, EDGE, COB[Math.floor(rnd() * 5)], null, M(px, height(px, pz) - .02, pz, s, .09 + rnd() * .06, s * (.7 + rnd() * .5), rnd() * 6)); };
+const strip = (K, rows) => { // rows: [[x,z] left, centre, right] across the street; two quads between neighbouring rows, laid a finger above the ground
+  const P = [], put3 = q => P.push(q[0], height(q[0], q[1]) + .045, q[1]);
+  for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < 2; j++) { const a = rows[i][j], b = rows[i][j + 1], c = rows[i + 1][j], d = rows[i + 1][j + 1]; put3(a); put3(c); put3(b); put3(b); put3(c); put3(d); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); const nr = g.attributes.normal; if (nr.getY(0) < 0) { g.index = null; for (let i = 0; i < P.length; i += 9) for (let k = 0; k < 3; k++) { const t = P[i + 3 + k]; P[i + 3 + k] = P[i + 6 + k]; P[i + 6 + k] = t; } g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); }
+  K.put(K.CB, g, 0xb9b2a6, null, new THREE.Matrix4());
+};
+const street = (K, pts, w = 2.3) => {
+  const C = []; for (let i = 0; i < pts.length - 1; i++) { const [ax, az] = pts[i], [bx, bz] = pts[i + 1], n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 1.1)); for (let k = 0; k < n; k++) C.push([ax + (bx - ax) * k / n, az + (bz - az) * k / n]); } C.push(pts[pts.length - 1]);
+  const rows = C.map((c, i) => { const a = C[Math.max(0, i - 1)], b = C[Math.min(C.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / L, nz = (b[0] - a[0]) / L, h = w / 2 + (rnd() - .5) * .12; return [[c[0] - nx * h, c[1] - nz * h], c, [c[0] + nx * h, c[1] + nz * h]]; });
+  strip(K, rows);
+  for (let i = 0; i < rows.length - 1; i++) for (const j of [0, 2]) for (let k = 0; k < 3; k++) { const t = (k + rnd() * .6) / 3, a = rows[i][j], b = rows[i + 1][j]; if (rnd() < .82) edgeStone(K, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t); }
+};
+const plaza = (K, x, z, r0, r1) => { const n = 40, rows = []; for (let i = 0; i <= n; i++) { const a = i / n * 6.2832, sx = Math.sin(a), cz = Math.cos(a), rm = (r0 + r1) / 2; rows.push([[x + sx * r0, z + cz * r0], [x + sx * rm, z + cz * rm], [x + sx * r1, z + cz * r1]]); } strip(K, rows); const m = Math.round(6.2832 * r1 / .4); for (let i = 0; i < m; i++) { const a = i / m * 6.2832; if (rnd() < .85) edgeStone(K, x + Math.sin(a) * r1, z + Math.cos(a) * r1); } };
 // from a house's door a few steps towards the square it faces
 const doorLane = (K, H, len, w = 1.7) => { const C = H.c || [0, 0], L = Math.hypot(C[0] - H.x, C[1] - H.z), ux = (C[0] - H.x) / L, uz = (C[1] - H.z) / L, d0 = H.d / 2 + .7; street(K, [[H.x + ux * d0, H.z + uz * d0], [H.x + ux * (d0 + len), H.z + uz * (d0 + len)]], w); };
 const crate = (K, x, z, s = .7, ry = 0) => { K.put(K.WD, GEO.box, 0xa8885a, null, M(x, height(x, z) + s / 2, z, s, s, s, ry)); K.W.addCol(x, z, s * .6); };
@@ -31,9 +41,10 @@ const dummy = (K, x, z, ry) => { const y = height(x, z), P = M(x, y, z, 1, 1, 1,
 export function build(W) {
   const g = W.group('towns'), K = kit(W, g), { put, ST, WD, PL, RF, IR, CL } = K;
   // ---------------- streets ----------------
-  // Brindel: the four roads are paved as far as the last houses, a ring street runs between the old houses and the new lanes, and every new door has its own path
-  for (const [dx, dz] of [[-30, -8], [34, 12], [-6, 40], [10, -34]]) { const L = Math.hypot(dx, dz); street(K, [[dx / L * 10.5, dz / L * 10.5], [dx / L * 37, dz / L * 37]], 2.9); }
-  street(K, [[32.5, 10], [30, 17], [21.5, 22.5], [14, 28], [4, 29.5], [-6, 31], [-18, 31.5], [-23.5, 21], [-25, 12], [-26.5, 2], [-27, -7], [-25, -13], [-25, -21], [-14.5, -29], [-3, -30.5], [8, -30.5], [17, -26], [27, -21], [29.5, -13], [33, -5], [33.5, 4], [32.5, 10]], 2.3);
+  // Brindel: a crossroads village. Four paved streets leave the square; the newer houses stand in rows along them, each with a path from its door to the street
+  for (const [dx, dz] of [[-30, -8], [34, 12], [-6, 40], [10, -34]]) { const L = Math.hypot(dx, dz); street(K, [[dx / L * 10.5, dz / L * 10.5], [dx / L * 47, dz / L * 47]], 2.9); }
+  // behind every street house a fenced back garden
+  HOUSES.forEach((H, i) => { if (i < 8 || i > 16) return; const C = H.c, L = Math.hypot(C[0] - H.x, C[1] - H.z), nx = (C[0] - H.x) / L, nz = (C[1] - H.z) / L, bx = H.x - nx * (H.d / 2 + 3.4), bz = H.z - nz * (H.d / 2 + 3.4), hw = H.w / 2 + 1.3, ax = bx - nz * hw, az = bz + nx * hw, cx = bx + nz * hw, cz = bz - nx * hw; fence(K, ax, az, cx, cz); fence(K, ax, az, ax + nx * 2.6, az + nz * 2.6); fence(K, cx, cz, cx + nx * 2.6, cz + nz * 2.6); barrel(K, H.x - nz * (H.w / 2 + .7), H.z + nx * (H.w / 2 + .7)); });
   HOUSES.forEach((H, i) => { if (i < 8) return; const C = H.c || [0, 0]; if (C[0] === 0 && C[1] === 0) doorLane(K, H, Math.max(3, Math.hypot(H.x, H.z) - H.d / 2 - 31.5)); else if (C[0] === 274) doorLane(K, H, Math.max(2, Math.hypot(H.x - 274, H.z - 18) - H.d / 2 - 8.2)); else doorLane(K, H, 3.2, 1.4); });
   // Harrowmere: a paved round about the Star-post and the street up from the causeway
   plaza(K, 274, 18, 2.9, 7.6); street(K, [[251, 24], [262, 21], [267, 19.4]], 2.9); plaza(K, 92, -22, 1.2, 3.4); plaza(K, -50.6, 7.6, 1.2, 3);
@@ -47,8 +58,6 @@ export function build(W) {
     s.position.set(x + Math.sin(.97) * 2.75, y + 6.6, z + Math.cos(.97) * 2.75); s.rotation.y = .97; g.node.add(s); sails = s; }
   { fence(K, 31.5, -8, 31.5, -15); fence(K, 31.5, -15, 40, -15); fence(K, 40, -15, 40, -8); dummy(K, 34, -12.6, 3.6); dummy(K, 36.6, -13.2, 3.1); dummy(K, 38.6, -11.4, 2.6); put(WD, GEO.box, Wl, null, M(33, height(33, -9.2) + .5, -9.2, 1.6, 1, .4, .2)); for (let i = 0; i < 3; i++) put(IR, GEO.box, 0x9a9aa4, null, M(32.5 + i * .5, height(33, -9.2) + 1.3, -9.2, .06, .9, .12, .2, 0, .12 * (i - 1))); W.addBox(33, -9.2, .9, .3, .2, height(33, -9.2) + 1.6); }
   stall(K, 3.6, -12.4, 2.9, 0xd8a23a, 0xf4efe2, [0xc89858, 0xe0b878, 0xa87840, 0xd8a868]); stall(K, -4.8, 12.6, -.25, 0x4a7a9a, 0xf4efe2, [0xb86a4a, 0x8a5a3a, 0xc88a5a, 0x9a6a4a]);
-  for (const [x, z] of [[-27.4, 4.6], [24, 30.2], [8.6, 31.8], [-18.4, 35], [22.4, -26], [-8.6, -32.6], [34.6, -17.4]]) barrel(K, x, z);
-  for (const [x1, z1, x2, z2] of [[-33, 3.6, -33, 11.4], [30, 30.6, 38.5, 27.6], [-25, 41.6, -17.4, 41.6], [-10, -39.6, -2.2, -39.6]]) fence(K, x1, z1, x2, z2);
   // ---------------- Harrowmere: the Star-post where a Lantern would stand, the harbour, the fish market ----------------
   { const [x, z] = [274, 18], y = height(x, z); put(ST, CYL, 0xb4b8bc, null, M(x, y + .2, z, 2.6, .4, 2.6)); put(ST, CYL, 0xc4c8cc, null, M(x, y + .5, z, 1.6, .3, 1.6)); put(WD, GEO.cyl, 0x8a8478, null, M(x, y + 4, z, .26, 7.4, .26)); put(WD, GEO.cyl, 0x8a8478, null, M(x, y + 6.6, z, .12, 3.2, .12, 0, 0, Math.PI / 2));
     put(IR, HOOP, 0x9aa4ae, null, M(x, y + 7.9, z, 1.5, 1.5, 1)); put(IR, HOOP, 0x9aa4ae, null, M(x, y + 7.9, z, 1.5, 1.5, 1, Math.PI / 2)); K.glow(0xbfe4ff, null, M(x, y + 7.9, z, .34), GEO.oct); K.lamp(x, y + 7.9, z, 6.5, 0x9fd0ff);

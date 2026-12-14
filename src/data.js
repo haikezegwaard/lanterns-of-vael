@@ -30,18 +30,21 @@ export const REGIONS = [
   { id: 'harrow', c: [274, 18], r: 40 }, { id: 'salt', c: [302, -92], r: 72 }, { id: 'downs', c: [322, 106], r: 72 }, { id: 'strait', c: [200, 28], r: 46 },
 ];
 export const HOUSES = [
-  { x: -16, z: 8, w: 6, d: 5, h: 3.2, roof: 0xd8c8a0, wall: 0xf2ead8 },
-  { x: 15, z: 13, w: 5, d: 5, h: 3, roof: 0xc8c0a0, wall: 0xfff6e6 },
-  { x: 8, z: 21, w: 5.5, d: 4.5, h: 3, roof: 0xe0cca0, wall: 0xf0e4cc },
-  { x: -10, z: -21, w: 6, d: 6, h: 4.4, roof: 0xb8b4a8, wall: 0xe8e4dc },
-  { x: 17, z: -14, w: 8, d: 6, h: 3.6, roof: 0xd8c098, wall: 0xfff2dc },
-  { x: -20, z: -16, w: 6, d: 5, h: 3, roof: 0xe4d4a4, wall: 0xf4e8d0 },
-  { x: -13, z: 24, w: 5, d: 5, h: 3, roof: 0xccc0a4, wall: 0xf6ecd8 },
+  // Brindel's old houses round the square. up: two storeys, base: stone ground floor, rf: tile | slate | wood (else thatch), steep: roof pitch
+  { x: -16, z: 8, w: 6, d: 5, h: 3.2, roof: 0xd8c8a0, wall: 0xe9cf96 },
+  { x: 15, z: 13, w: 5, d: 5, h: 3, roof: 0xc8c0a0, wall: 0xfff6e6, base: 1 },
+  { x: 8, z: 21, w: 5.5, d: 4.5, h: 3, roof: 0xe0cca0, wall: 0xd3dcc0, rf: 'wood' },
+  { x: -10, z: -21, w: 6, d: 6, h: 5.4, roof: 0xb8b4a8, wall: 0xe8e4dc, up: 1, rf: 'slate', steep: 1.15 },
+  { x: 17, z: -14, w: 8, d: 6, h: 5.2, roof: 0xd8c098, wall: 0xf0d9b0, up: 1, rf: 'tile' },
+  { x: -20, z: -16, w: 6, d: 5, h: 3, roof: 0xe4d4a4, wall: 0xe2b79c },
+  { x: -13, z: 24, w: 5, d: 5, h: 3, roof: 0xccc0a4, wall: 0xf6ecd8, base: 1, rf: 'tile' },
   { x: 28, z: -4, w: 3.6, d: 3.6, h: 6.5, roof: 0xb0a890, wall: 0xcfcac0, tower: 1 },
-  // the outer lanes of Brindel (not entered; st: which of the seven house styles, c: the square the door looks at)
-  { x: -30, z: 8, w: 5, d: 4.6, h: 3, roof: 0xd2c29a, wall: 0xf4ecd8, st: 1 }, { x: -27, z: 28, w: 5.4, d: 5, h: 3.1, roof: 0xc4b890, wall: 0xf0e6d0, st: 2 }, { x: 27, z: 27, w: 5, d: 5, h: 3, roof: 0xdccba0, wall: 0xfaf0dc, st: 5 },
-  { x: 36, z: 24, w: 4.6, d: 4.6, h: 2.9, roof: 0xc8bc98, wall: 0xf2e8d4, st: 6 }, { x: 6, z: 35, w: 5.6, d: 4.8, h: 3.2, roof: 0xd8c8a0, wall: 0xf6ecd6, st: 0 }, { x: -21, z: 38, w: 5, d: 4.6, h: 3, roof: 0xcabb94, wall: 0xf0e4cc, st: 4 },
-  { x: 25, z: -29, w: 5.2, d: 5, h: 3.1, roof: 0xd0c098, wall: 0xf8eeda, st: 2 }, { x: -6, z: -36, w: 5, d: 4.8, h: 3, roof: 0xc6ba96, wall: 0xf2e8d2, st: 1 }, { x: 37, z: -20, w: 4.8, d: 4.6, h: 3, roof: 0xd6c69e, wall: 0xf4ead6, st: 6 },
+  // Brindel's four streets: houses stand in rows along the roads out of the square, doors on the street (c: the point of the road they face; st: house style)
+  { x: 27.1, z: 16.2, c: [29.2, 10.3], w: 5.4, d: 5, h: 3.1, roof: 0xc4b890, wall: 0xe9cf96, st: 2, rf: 'tile' }, { x: 40.8, z: 7.8, c: [38.7, 13.7], w: 5, d: 4.6, h: 5, roof: 0xd2c29a, wall: 0xf4ecd8, st: 1, up: 1, base: 1 },
+  { x: 36.6, z: 19.5, c: [38.7, 13.7], w: 4.6, d: 4.6, h: 2.9, roof: 0xc8bc98, wall: 0xc9d6c0, st: 6 },
+  { x: -30.3, z: -14.5, c: [-31.9, -8.5], w: 5, d: 4.8, h: 3, roof: 0xdccba0, wall: 0xe2b79c, st: 5, rf: 'slate', steep: 1.2 }, { x: -33.5, z: -2.5, c: [-31.9, -8.5], w: 5.6, d: 4.8, h: 5.2, roof: 0xd8c8a0, wall: 0xf6ecd6, st: 0, up: 1, rf: 'wood' },
+  { x: 1.1, z: 34.5, c: [-5, 33.6], w: 5, d: 4.6, h: 3, roof: 0xcabb94, wall: 0xd9c7a2, st: 4, base: 1 }, { x: -12.3, z: 40.6, c: [-6.2, 41.5], w: 5.2, d: 5, h: 3.1, roof: 0xd0c098, wall: 0xf0e4cc, st: 2, rf: 'tile', steep: 1.15 },
+  { x: 14.9, z: -29, c: [9, -30.7], w: 5, d: 4.8, h: 4.9, roof: 0xc6ba96, wall: 0xbfcbd6, st: 1, up: 1, rf: 'slate' }, { x: 3.1, z: -32.4, c: [9, -30.7], w: 4.8, d: 4.6, h: 3, roof: 0xd6c69e, wall: 0xf4ead6, st: 6 },
   // Harrowmere: grey roofs of driftwood and slate around the Star-post
   ...[[262, 6, 1], [276, 1, 2], [289, 9, 5], [292, 26, 0], [281, 36, 6], [265, 34, 4]].map(([x, z, st], i) => ({ x, z, w: 5 + (i % 3) * .5, d: 4.8, h: 3 + (i % 2) * .3, roof: [0x9aa0a6, 0xa8a69c, 0x8e969e][i % 3], wall: [0xe6e8e2, 0xdfe2dc, 0xecebe2][i % 3], st, c: [274, 18] })),
   // the hamlets: Mirrormere by the lake, Woodend at the edge of the Whisperwood

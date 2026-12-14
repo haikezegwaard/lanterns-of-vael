@@ -18,7 +18,9 @@ function roofGeo(len, hs, rise, th = .28, sag = .12, n = 7) {
 const lathe = (pts, seg = 14) => new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), seg);
 export const BARREL = lathe([[0, 0], [.3, 0], [.36, .22], [.385, .5], [.36, .78], [.3, 1], [.27, 1], [.27, .93], [0, .93]]);
 export const POT = lathe([[0, 0], [.16, 0], [.22, .14], [.2, .3], [.24, .34], [.2, .36], [0, .36]], 12);
-const CONE8 = new THREE.ConeGeometry(.5, 1, 8), CONE4 = new THREE.ConeGeometry(.5, 1, 4), CYL8 = new THREE.CylinderGeometry(.5, .5, 1, 8), CYL20 = new THREE.CylinderGeometry(.5, .5, 1, 24);
+const CONE8 = new THREE.ConeGeometry(.5, 1, 12), CONE4 = new THREE.ConeGeometry(.5, 1, 4), CYL8 = new THREE.CylinderGeometry(.5, .5, 1, 12), CYL20 = new THREE.CylinderGeometry(.5, .5, 1, 32);
+// a worn flagstone: the top of a flattened ball, so it has no sharp rim
+const FLAG = new THREE.SphereGeometry(.5, 14, 4, 0, 6.2832, 0, 1.5708);
 const ARM = new THREE.TorusGeometry(.38, .035, 6, 10, Math.PI / 2), RING = new THREE.TorusGeometry(.5, .06, 6, 20);
 export const HOOP = new THREE.TorusGeometry(.5, .025, 5, 16);
 const FLOWERS = [0xe0526a, 0xf0c040, 0xf2f0e6, 0x9a6ad8, 0xf08a3a, 0x5a9ae0, 0xe87aa8];
@@ -31,7 +33,7 @@ const STYLE = [
 ];
 
 export function buildVillage(W, B) {
-  const { ST, WD, PL, RF, IR, put, glow } = B, sc = W.scene, R = W.rand, vy = 3.4;
+  const { ST, CB, SH, WD, PL, RF, IR, put, glow } = B, sc = W.scene, R = W.rand, vy = 3.4;
   W.lamps = []; W.smokes = [];
   const lampGlow = (x, y, z, size = 5) => { const s = glowSprite(0xffb85a, size, 0); s.position.set(x, y, z); sc.add(s); W.lamps.push(s); };
   const flowers = (P, x, y, z, len, n, ry = 0) => { for (let i = 0; i < n; i++) { const u = (i + .5) / n - .5, c = Math.cos(ry), s = Math.sin(ry), px = x + u * len * c, pz = z - u * len * s; put(PL, GEO.blob, 0x4f8a3c, P, M(px, y, pz, .24, .2, .24, i)); put(PL, GEO.blob, FLOWERS[(i * 3 + Math.round(x * 7 + z * 3 + 99)) % FLOWERS.length], P, M(px + (R() - .5) * .08, y + .1 + R() * .05, pz + (R() - .5) * .06, .15)); } };
@@ -62,7 +64,7 @@ export function buildVillage(W, B) {
       lantern(P, .9, 3.3, r, 0);
       W.addBox(H.x, H.z, w / 2 + .5, d / 2 + .5, ry, y + h + 6); return;
     }
-    const hs = d / 2 + .6, rise = d * .52 + .7, faces = [[0, w, d / 2], [Math.PI, w, d / 2], [Math.PI / 2, d, w / 2], [-Math.PI / 2, d, w / 2]];
+    const hs = d / 2 + .6, rise = (d * .52 + .7) * (H.steep || 1), faces = [[0, w, d / 2], [Math.PI, w, d / 2], [Math.PI / 2, d, w / 2], [-Math.PI / 2, d, w / 2]];
     const at = (f, u, v, off) => { const c = Math.cos(f[0]), s = Math.sin(f[0]), z = f[2] + off; return [u * c + z * s, v, -u * s + z * c]; };
     const el = (b, geo, hex, f, u, v, off, sx, sy, sz, rz = 0) => put(b, geo, hex, P, M(...at(f, u, v, off), sx, sy, sz, f[0], 0, rz));
     // plinth of field stones, plaster walls
@@ -71,22 +73,23 @@ export function buildVillage(W, B) {
     put(PL, GEO.box, H.wall, P, M(0, .9 + h / 2, 0, w, h, d));
     // timber frame: corner posts, sill, rail under the windows, top plate, studs, braces
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) put(WD, GEO.box, Wd, P, M(sx * (w / 2 + .01), .9 + h / 2, sz * (d / 2 + .01), .27, h, .27));
-    const yM = .9 + h * .34, wy = .9 + h * .62, wh = Math.min(1, h * .3);
+    const yM = .9 + h * (H.up ? .5 : .34), wh = H.up ? .92 : Math.min(1, h * .3), rowsY = H.up ? [.9 + h * .29, .9 + h * .76] : [.9 + h * .62];
+    if (H.base) put(ST, GEO.box, 0xc6c0b4, P, M(0, .9 + (yM - .9) / 2 - .06, 0, w + .12, yM - .9 - .1, d + .12)); // ground floor of stone, timber above
     faces.forEach((f, fi) => {
       const Sp = f[1], n = fi < 2 ? (Sp > 6.5 ? 5 : 3) : (Sp > 5.4 ? 3 : 2);
       for (const [v, t] of [[.99, .2], [yM, .15], [Y0 - .1, .22]]) el(WD, GEO.box, Wd, f, 0, v, .03, Sp + .1, t, .13);
       for (let i = 1; i < n; i++) el(WD, GEO.box, Wd, f, -Sp / 2 + Sp * i / n, .9 + h / 2, .03, .14, h, .11);
       for (const e of [-1, 1]) { const bw = Sp / n - .3, bh = yM - 1.1, len = Math.hypot(bw, bh); el(WD, GEO.box, Wl, f, e * (Sp / 2 - Sp / n / 2), (yM + 1.05) / 2, .025, len, .12, .09, e * Math.atan2(bh, bw)); }
       // windows sit in the bays above the rail (the middle bay of the front holds the door)
-      for (let i = 0; i < n; i++) {
+      for (const wy of rowsY) for (let i = 0; i < n; i++) {
         const u = -Sp / 2 + Sp * (i + .5) / n, mid = n % 2 === 1 && i === (n - 1) / 2;
-        if (fi === 0 && mid) continue; if (fi > 1 && !mid && n === 3) continue; if (fi === 1 && mid) continue; if (fi > 1 && n === 2 && i === 1) continue;
+        if (fi === 0 && mid && wy === rowsY[0]) continue; if (fi > 1 && !mid && n === 3) continue; if (fi === 1 && mid) continue; if (fi > 1 && n === 2 && i === 1) continue;
         const ww = Math.min(.82, Sp / n - .55);
         glow(0xffc878, P, M(...at(f, u, wy, .02), ww, wh, .06, f[0]));
         for (const s of [-1, 1]) { el(WD, GEO.box, Wd, f, u + s * (ww / 2 + .04), wy, .07, .09, wh + .16, .12); el(WD, GEO.box, Wd, f, u, wy + s * (wh / 2 + .04), .07, ww + .16, .09, .12); }
         el(WD, GEO.box, Wd, f, u, wy, .06, .05, wh, .07); el(WD, GEO.box, Wd, f, u, wy + wh * .12, .06, ww, .05, .07); el(WD, GEO.box, Wp, f, u, wy - wh / 2 - .1, .12, ww + .34, .07, .2);
         if (fi === 0 || (fi > 1 && hi % 2 === 0)) for (const s of [-1, 1]) { el(WD, GEO.box, S.paint, f, u + s * (ww / 2 + .27), wy, .05, .34, wh + .1, .05); for (const k of [-.3, .3]) el(WD, GEO.box, Wd, f, u + s * (ww / 2 + .27), wy + k * wh, .08, .36, .05, .03); }
-        if (S.boxes && fi === 0) { el(WD, GEO.box, Wl, f, u, wy - wh / 2 - .26, .22, ww + .2, .2, .24); const p = at(f, u, wy - wh / 2 - .12, .22); flowers(P, p[0], p[1], p[2], ww, 4, f[0]); }
+        if (S.boxes && fi === 0 && wy === rowsY[0]) { el(WD, GEO.box, Wl, f, u, wy - wh / 2 - .26, .22, ww + .2, .2, .24); const p = at(f, u, wy - wh / 2 - .12, .22); flowers(P, p[0], p[1], p[2], ww, 4, f[0]); }
       }
     });
     // gables with a king post and struts, and a little round window
@@ -98,9 +101,11 @@ export function buildVillage(W, B) {
       if (S.round) { glow(0xffc878, P, M(...at(f, 0, Y0 + rise * .3, .02), .5, .5, .05, f[0])); put(WD, RING, Wd, P, M(...at(f, 0, Y0 + rise * .3, .06), .56, .56, .8, f[0])); }
     }
     // roof: thick sagging thatch with a ridge roll, barge boards and eave poles
-    put(RF, roofGeo(w + 1.5, hs, rise), S.roof, P, M(0, Y0, 0));
-    put(RF, GEO.cyl, new THREE.Color(S.roof).multiplyScalar(.82).getHex(), P, M(0, Y0 + rise + .02, 0, .5, w + 1.7, .5, 0, 0, Math.PI / 2));
-    for (let i = 0; i < 5; i++) put(WD, GEO.box, Wd, P, M(-w / 2 - .4 + (w + .8) * i / 4, Y0 + rise + .2, 0, .08, .08, .9, 0, 0, 0));
+    // roof: thick sagging thatch with a ridge roll, or thin courses of clay tile, slate or split wood with a ridge board
+    const RB = H.rf ? SH : RF, rc = H.rf ? { tile: 0xb85c3c, slate: 0x70777f, wood: 0xa48c6c }[H.rf] : S.roof;
+    put(RB, H.rf ? roofGeo(w + 1.3, hs, rise, .15, .03) : roofGeo(w + 1.5, hs, rise), rc, P, M(0, Y0, 0));
+    put(RB, GEO.cyl, new THREE.Color(rc).multiplyScalar(.82).getHex(), P, M(0, Y0 + rise + (H.rf ? -.02 : .02), 0, H.rf ? .26 : .5, w + (H.rf ? 1.4 : 1.7), H.rf ? .26 : .5, 0, 0, Math.PI / 2));
+    if (!H.rf) for (let i = 0; i < 5; i++) put(WD, GEO.box, Wd, P, M(-w / 2 - .4 + (w + .8) * i / 4, Y0 + rise + .2, 0, .08, .08, .9, 0, 0, 0));
     for (const e of [-1, 1]) for (const s of [-1, 1]) { const len = Math.hypot(hs, rise) + .15, a = Math.atan2(rise, hs); put(WD, GEO.box, Wd, P, M(e * (w / 2 + .78), Y0 + rise / 2 - .16, s * hs / 2, .09, .2, len, 0, s * a)); }
     for (const s of [-1, 1]) put(WD, GEO.cyl, Wl, P, M(0, Y0 - .12, s * (hs - .12), .12, w + 1.3, .12, 0, 0, Math.PI / 2));
     // chimney of stone with a cap and two pots; smoke rises from it
@@ -126,11 +131,12 @@ export function buildVillage(W, B) {
   });
 
   // ---------- the square ----------
-  put(ST, new THREE.CylinderGeometry(9.2, 9.2, .12, 48), 0xa9a296, null, M(0, vy - .01, 0)); put(ST, new THREE.CylinderGeometry(4.4, 4.4, .14, 36), 0xbcb5a8, null, M(0, vy, 0));
-  put(ST, new THREE.TorusGeometry(9.2, .16, 5, 56), 0xcac3b6, null, M(0, vy + .03, 0, 1, 1, .6, 0, Math.PI / 2)); put(ST, new THREE.TorusGeometry(6.8, .1, 4, 48), 0x8f897e, null, M(0, vy + .03, 0, 1, 1, .4, 0, Math.PI / 2));
-  for (let i = 0; i < 90; i++) { const a = R() * TAU, r = 4.8 + R() * 4.1; put(ST, CYL8, [0x9d968a, 0xb6afa2, 0xa39c90, 0xc0b9ac][i % 4], null, M(Math.sin(a) * r, vy + .045, Math.cos(a) * r, .5 + R() * .5, .06, .4 + R() * .4, R() * 3)); }
+  // cobbles, a ring of darker setts round the well-worn middle and a low kerb; loose stones round the rim soften the edge into the grass
+  put(CB, new THREE.CylinderGeometry(9.25, 9.35, .1, 72), 0xb4ada1, null, M(0, vy - .02, 0)); put(CB, new THREE.CylinderGeometry(4.4, 4.45, .1, 56), 0xcfc8bb, null, M(0, vy - .008, 0));
+  put(ST, new THREE.TorusGeometry(9.25, .13, 6, 96), 0xbdb6a9, null, M(0, vy + .015, 0, 1, 1, .5, 0, Math.PI / 2)); put(ST, new THREE.TorusGeometry(4.45, .09, 5, 64), 0x8f897e, null, M(0, vy + .03, 0, 1, 1, .4, 0, Math.PI / 2));
+  for (let i = 0; i < 150; i++) { const a = R() * TAU, r = 9.3 + R() * R() * .9, sz = .22 + R() * .3; put(CB, FLAG, [0x9d968a, 0xb6afa2, 0xa39c90, 0xc0b9ac][i % 4], null, M(Math.sin(a) * r, vy - .03, Math.cos(a) * r, sz, .1 + R() * .06, sz * (.7 + R() * .5), R() * 3)); }
   // stepping stones from the square to every door and along the lanes
-  HOUSES.forEach((H, hi) => { if (hi >= 7) return; const L = Math.hypot(H.x, H.z), ux = H.x / L, uz = H.z / L, r1 = L - H.d / 2 - 1.6; for (let r = 9.8; r < r1; r += .85) put(ST, CYL8, [0xaaa397, 0xbab3a6, 0x9f988c][Math.round(r * 3) % 3], null, M(ux * r + (R() - .5) * .3, vy + .02, uz * r + (R() - .5) * .3, .62 + R() * .2, .08, .5 + R() * .2, R() * 3)); });
+  HOUSES.forEach((H, hi) => { if (hi >= 7) return; const L = Math.hypot(H.x, H.z), ux = H.x / L, uz = H.z / L, r1 = L - H.d / 2 - 1.6; for (let r = 9.8; r < r1; r += .85) put(B.RK, FLAG, [0xd6d2c8, 0xe4e0d6, 0xc8c4ba][Math.round(r * 3) % 3], null, M(ux * r + (R() - .5) * .3, vy - .03, uz * r + (R() - .5) * .3, .66 + R() * .22, .13, .52 + R() * .22, R() * 3)); });
 
   // well with a shingled round roof, bucket and crank
   { const x = -6, z = 10; put(ST, CYL20, 0xc6c0b4, null, M(x, vy + .45, z, 2.2, .9, 2.2)); put(ST, RING, 0xd6d0c4, null, M(x, vy + .9, z, 2.2, 2.2, 1.6, 0, Math.PI / 2)); put(IR, CYL20, 0x0e1c26, null, M(x, vy + .84, z, 1.6, .1, 1.6));

@@ -1,0 +1,21 @@
+Landscape and building textures in this folder, and static/models/rocks.glb
+
+Made by tools/build-nature.py from two npm packages. Nothing here was drawn by hand; the script only resizes, re-tones,
+turns and combines the photos (leaf sprigs fanned into boughs, rock photo cut into masonry and cobble layouts).
+
+1. @dgreenheck/ez-tree 1.1.0 (MIT, (c) 2024 Daniel Greenheck) - https://github.com/dgreenheck/ez-tree
+   leaf_*.webp        leaf sprig photos from the package (src/lib/assets/leaves)
+   bark_oak*.jpg      Poly Haven "bark_brown_02" (CC0)   https://polyhaven.com/a/bark_brown_02
+   bark_pine*.jpg     TextureCan #588 (CC0)             https://www.texturecan.com/details/588/
+   bark_birch*.jpg    TextureCan #221 (CC0)             https://www.texturecan.com/details/221/
+   ground_grass.jpg, ground_dirt*.jpg, ../models/rocks.glb   from the package's demo app (src/app/public)
+   The tree-growing code itself is vendored in src/vendor/eztree with its LICENSE.
+
+2. aframe-enviropacks 0.10.0 (code MIT, Zach Capalbo; textures CC0 from Texture Haven / Poly Haven and CC0 Textures / ambientCG)
+   https://gitlab.com/zach-geek/aframe-enviropacks
+   wood*.jpg          ambientCG "Wood027"
+   plaster*.jpg       Poly Haven "sandstone_cracks" (bleached)
+   rock*.jpg          Poly Haven "mossy_rock"
+   ground_forest.jpg  Poly Haven "forrest_ground_03"
+   ground_moss.jpg    Poly Haven "aerial_grass_rock"
+   stone*.jpg, cobble*.jpg   our own masonry / cobble layout, each stone filled from Poly Haven "rock_05"

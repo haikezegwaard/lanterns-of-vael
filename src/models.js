@@ -16,7 +16,7 @@ function mat(tex, color = 0xffffff, rough = .85, metal = 0, extra) {
   return m;
 }
 const bas = hex => { const k = 'b' + hex; let m = mats.get(k); if (!m) mats.set(k, m = new THREE.MeshBasicMaterial({ color: hex })); return m; };
-const CAP = (r, len) => { const k = r + '_' + len; let g = caps.get(k); if (!g) caps.set(k, g = new THREE.CapsuleGeometry(r, len, 4, 9)); return g; };
+const CAP = (r, len) => { const k = r + '_' + len; let g = caps.get(k); if (!g) caps.set(k, g = new THREE.CapsuleGeometry(r, len, 6, 14)); return g; };
 function P(parent, geo, m, x, y, z, sx = 1, sy = sx, sz = sx) { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; parent.add(o); return o; }
 const WING = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, .55, .12, .1, .5, -.25, .05, .55, .12, .1, 1.15, .02, 0, .5, -.25, .05, .5, -.25, .05, 1.15, .02, 0, .85, -.4, 0], 3)); WING.computeVertexNormals();
 const BOW = new THREE.TorusGeometry(.55, .018, 5, 14, 2.2).rotateZ(-1.1), CLOAK = new THREE.CylinderGeometry(.23, .42, 1.2, 12, 3, true, Math.PI - 1, 2).translate(0, -.6, 0), ROBE = new THREE.CylinderGeometry(.19, .36, .95, 14, 1);
@@ -253,15 +253,23 @@ export function makeShade(d) {
 export function makeQuad(kind) {
   const root = new THREE.Group(), b = new THREE.Group(), u = { phase: Math.random() * 6, sp: 0, dead: 0 }; root.add(b);
   const C = { wolf: [0x8a8478, 0x5a554c, 1, .2, .78, .72], boar: [0x5a4434, 0x33261c, 1.05, .3, .7, .62], cat: [0xd8964e, 0xf0e2c8, .4, .16, .6, .6] }[kind], fur = mat('fur', C[0], 1), fur2 = mat('fur', C[1], 1), gi = C[3], len = C[4], hy = C[5], boar = kind === 'boar';
-  const tr = P(b, CAP(gi, len), fur, 0, hy, 0); tr.rotation.x = Math.PI / 2; P(b, GEO.sph, fur, 0, hy + .03, len * .42, gi * 2.5, gi * 2.6, gi * 2.9); P(b, GEO.sph, fur, 0, hy, -len * .45, gi * 2.3, gi * 2.3, gi * 2.6);
-  if (boar) P(b, GEO.box, fur2, 0, hy + gi + .03, 0, .08, .12, len + .3);
+  if (boar) { // one smooth hide: high bristled shoulders falling away to narrow hindquarters, turned on a lathe and then pressed into shape
+    const g = new THREE.LatheGeometry([[0, -.66], [.14, -.64], [.25, -.52], [.3, -.3], [.325, -.05], [.36, .2], [.365, .38], [.31, .54], [.2, .64], [0, .68]].map(q => new THREE.Vector2(q[0], q[1])), 22).rotateX(Math.PI / 2), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), sh = Math.max(0, 1 - Math.abs(z - .3) / .45); p.setXYZ(i, x * (.8 + (y < 0 ? .06 : 0)), y * (y > 0 ? 1 + sh * .22 : .92) , z); } g.computeVertexNormals();
+    P(b, g, fur, 0, hy + .02, 0);
+    for (let i = 0; i < 9; i++) { const z = .5 - i * .1, br = P(b, GEO.cone, fur2, 0, hy + .36 + Math.max(0, 1 - Math.abs(z - .3) / .45) * .08 - (i > 5 ? (i - 5) * .025 : 0), z, .05, .13 + (i < 5 ? .05 : 0), .11); br.rotation.x = -.5; }
+  } else { const tr = P(b, CAP(gi, len), fur, 0, hy, 0); tr.rotation.x = Math.PI / 2; P(b, GEO.sph, fur, 0, hy + .03, len * .42, gi * 2.5, gi * 2.6, gi * 2.9); P(b, GEO.sph, fur, 0, hy, -len * .45, gi * 2.3, gi * 2.3, gi * 2.6); }
   const neck = new THREE.Group(); neck.position.set(0, hy + (boar ? -.02 : .1), len * .55); b.add(neck); const nk = P(neck, CAP(gi * .62, .2), fur, 0, .06, .1); nk.rotation.x = boar ? 1.4 : .9;
-  const head = new THREE.Group(); head.position.set(0, boar ? .03 : .2, .27); neck.add(head); P(head, GEO.sph, fur, 0, 0, 0, gi * 1.75, gi * 1.6, gi * 2.1);
-  const sn = P(head, CAP(gi * (boar ? .42 : .3), boar ? .14 : .16), boar ? fur : fur2, 0, -.04, gi * 1.15); sn.rotation.x = Math.PI / 2; P(head, GEO.sph, mat(null, 0x15100c, .4), 0, -.03, gi * 1.15 + (boar ? .13 : .14), .06);
+  const head = new THREE.Group(); head.position.set(0, boar ? .03 : .2, .27); neck.add(head);
+  if (boar) { // a long wedge of a head ending in a flat snout disc
+    const g = new THREE.LatheGeometry([[0, -.16], [.17, -.14], [.215, -.02], [.2, .12], [.15, .28], [.105, .42], [.098, .5], [.085, .525], [0, .53]].map(q => new THREE.Vector2(q[0], q[1])), 18).rotateX(Math.PI / 2), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) * .82); g.computeVertexNormals(); const hd = P(head, g, fur, 0, -.02, -.02); hd.rotation.x = .3;
+    P(head, GEO.cyl, mat(null, 0x2a1c18, .5), 0, -.175, .485, .16, .02, .14).rotation.x = Math.PI / 2 + .3; for (const s of [-1, 1]) P(head, GEO.sph, mat(null, 0x0c0808, .4), s * .035, -.18, .5, .028);
+  } else { P(head, GEO.sph, fur, 0, 0, 0, gi * 1.75, gi * 1.6, gi * 2.1); const sn = P(head, CAP(gi * .3, .16), fur2, 0, -.04, gi * 1.15); sn.rotation.x = Math.PI / 2; P(head, GEO.sph, mat(null, 0x15100c, .4), 0, -.03, gi * 1.15 + .14, .06); }
   for (const s of [-1, 1]) {
-    const ear = P(head, GEO.cone, fur2, s * gi * .55, gi * .75, -.04, .08, .14, .05); ear.rotation.z = -s * .25;
-    P(head, GEO.sph, kind === 'cat' ? mat(null, 0x1a1a1a, .3) : bas(kind === 'wolf' ? 0xffd86a : 0xff8a4a), s * gi * .52, .04, gi * .78, .035);
-    if (boar) { const tk = P(head, GEO.cone, mat(null, 0xe8dcc0, .5), s * .1, -.07, gi * 1.2, .035, .16, .035); tk.rotation.set(.5, 0, -s * .5); }
+    const ear = P(head, GEO.cone, fur2, s * gi * (boar ? .5 : .55), gi * (boar ? .62 : .75), boar ? 0 : -.04, boar ? .11 : .08, boar ? .17 : .14, .05); ear.rotation.z = -s * (boar ? .6 : .25); if (boar) ear.rotation.x = -.3;
+    P(head, GEO.sph, kind === 'cat' ? mat(null, 0x1a1a1a, .3) : bas(kind === 'wolf' ? 0xffd86a : 0xff8a4a), s * gi * (boar ? .44 : .52), boar ? .05 : .04, gi * (boar ? .62 : .78), boar ? .026 : .035);
+    if (boar) { const tk = P(head, new THREE.TorusGeometry(.075, .017, 6, 10, 2.1), mat(null, 0xe8dcc0, .45), s * .105, -.13, .33); tk.rotation.set(.2, s * 1.2, .9); }
   }
   const tail = new THREE.Group(); tail.position.set(0, hy + .05, -len * .5 - gi * .9); b.add(tail); const tl = P(tail, GEO.cone, fur2, 0, 0, boar ? -.08 : -.22, .1, boar ? .18 : .5, .1); tl.rotation.x = kind === 'cat' ? -.4 : -2;
   const legs = [];

@@ -113,6 +113,43 @@ Everything is plain ES modules bundled by esbuild; no framework. The style is de
 
 The story plan (three acts, more levels, a bigger world) is in `STORY.md`, with what the owner decided and what is built. He approved it and chose to start with step 1 (story on the existing island), which is built; step 2 (the causeway and Harrowmere) is next.
 
+## The look of the world (round 18)
+
+The owner found the world "blocky, not true to nature, clunky". What changed, and where it lives:
+
+- **Photo surfaces instead of painted ones.** `static/tex/` (made by `tools/build-nature.py`, credits in `static/tex/NOTICE.txt`) is loaded by
+  `src/nature.js` before the world is built. `NAT.mat.*` replaces `TEX.wood/plaster/rock/stone` and adds `cobble`; `NAT.ground.*` feeds the terrain
+  shader (grass, moss, dirt, forest floor - the `wild` vertex attribute picks forest floor over trodden earth). Everything is optional: a missing
+  file falls back to the painted texture from `src/tex.js`. The low setting skips the relief maps and shrinks pictures to 512.
+- **Trees with a real branch structure.** `src/trees.js` grows them with ez-tree (`src/vendor/eztree`, MIT) from presets, then makes the game's own
+  geometry: metres, a soft whole-crown normal, baked inner shadow, a per-leaf random `aR` (winter: `uBare` drops leaves one by one) and a far version.
+  `world.buildTrees` draws the far version instanced per map cell and the full version only in a ring round the player (`treeNear`, refilled by
+  `gatherTrees` every 6 m; the far shader hides what the ring shows). Variant = hash of the position, so trees keep their places.
+- **Rocks** are three modelled boulders (`static/models/rocks.glb`, simplified to ~450 triangles), instanced per map cell.
+- **Streets and the square** are paved ribbons / discs in the `cobble` material (`CB` batch) with loose edge stones (`src/towns.js`, `src/village.js`).
+- **Mountains** are three ridgelines drawn in a shader on one ring (`buildSky`).
+- **Light**: half-size ambient occlusion on the high setting (`SoftAO` in `src/main.js`; it skips foliage, glows, water, sky and anything with
+  `userData.noAO`). When frames run slow the game first lowers sharpness once, then drops the AO, then pulls the detailed-tree ring in.
+- **Creatures**: the boar has a lathe-turned body and head; capsules and the shared primitives have more segments.
+- `?q=low|high` forces a quality setting. `tests/stills.py` draws single frames with the loop stopped (fast under software rendering) and prints
+  draw calls / triangles per frame. Last measured: high about 4-6 million triangles a frame in forest and village, low about 1 million.
+
+- **Atmosphere (round 19)**: `fog_fragment` is patched in `src/main.js` so lit things in the distance glow towards the sun; a light-shaft pass
+  (`rays`, aimed by `aimRays`) smears the sun's hot core outward; the grade is a little more saturated. Winter and Christmas have a low warm sun
+  (`low` in the look), blue sky light over snow, drifts and glints on the snow, snow on boughs (`snowy` on bark), frosted grass, and northern
+  lights at night (`aurora` in the sky shader). Water reads its depth from a small sea-bed picture (`tH`): clear shallows and surf. Grass has gusts.
+  When frames run slow the extras now go before sharpness: ambient occlusion, then the detailed-tree ring, then resolution.
+- **Round 20** (owner: water, horizon, identical houses, village without structure). Water (`buildWater`): noise-built surface instead of
+  crossed sines, mirrors the sky with its clouds, depth colour and see-through shallows from the sea-bed picture, narrow surf. Horizon: a real
+  ring of mountain land 640-1300 m out (`buildSky`), lit by the sun, hazed towards the fog colour, snowed over in winter. Houses: `HOUSES` entries
+  take `up` (two storeys), `base` (stone ground floor), `rf` (tile / slate / wood roof in the `SH` batch with `TEX.shingle`), `steep`, and varied
+  wall colours. Brindel is now a crossroads village: the nine newer houses stand in rows along the four streets (their `c` is the road point their
+  door faces), each with a fenced back garden; the ring street is gone. The eight old houses round the square did not move (story, interiors and
+  NPC spots hang on them). Villagers whose walks were laid along the old ring street were not re-routed.
+- Never put a `//` comment inside a one-line shader string or a one-line arrow function: it silently comments out the rest of the line.
+
+Not checked on any real device: frame rate, loading time of the extra 4 MB, memory on phones.
+
 ## State on 10 December 2026
 
 Shipped (the repository matches hand-over "round 15"; "round 16" adds swimming, guards, enemy collisions, the rogue, the bigger Brindel, the hamlets and Harrowmere): four classes with attributes, origins and talent trees; class auras and combos; main story m1 to m5 with a decision each, side quests, bounties, a village defence; the Company chronicle with virtues, trust, rumours, clues and a verdict; walk-in houses and villagers with daily schedules; co-op with relay fallback, trading and chat; the seasons system with four seasons and the Christmas festival; the rebuilt sound engine.

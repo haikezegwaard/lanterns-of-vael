@@ -133,3 +133,8 @@ the file does not need those clips.
 The wolf is the Khronos glTF sample **Fox** - model by PixelMannen (CC0), rigging and animation by @tomkranis
 (CC-BY 4.0), glTF conversion by @AsoboStudio and @scurest - recoloured grey.
 
+## Credits for the landscape
+
+Trees are grown with [ez-tree](https://github.com/dgreenheck/ez-tree) (MIT). Bark, leaf, ground, rock, wood and plaster photos are CC0
+(Poly Haven, TextureCan, ambientCG), taken from the npm packages `@dgreenheck/ez-tree` and `aframe-enviropacks`. Details: `static/tex/NOTICE.txt`.
+

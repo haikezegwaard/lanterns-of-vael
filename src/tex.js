@@ -65,6 +65,9 @@ export function makeTextures(hi, maxAniso) {
   T.plaster = gen(N, (u, v, o) => { const n = pf(u, v, 6, 6, 5, 90), f = pf(u, v, 56, 56, 2, 91); pw(u, v, 4, 92); const cr = ss(0, .03, W2 - W1); rPlaster(n * .8 + f * .25, o); const k = .7 + .3 * cr; o.r *= k; o.g *= k; o.b *= k; o.h = (n * .5 + f * .5) * (.6 + .4 * cr); }, 2.2);
   const rThatch = ramp([[0, 0x3d3320], [.5, 0x6c5d36], [1, 0x9a8953]]);
   T.thatch = gen(N, (u, v, o) => { const vy = v * 7 + pf(u, v, 6, 1, 2, 100) * .4, fy = vy - Math.floor(vy), st = pf(u, v, 110, 5, 2, 101), st2 = pf(u, v, 40, 3, 2, 103); rThatch(st * .6 + st2 * .45, o); const k = .5 + .5 * fy; o.r *= k; o.g *= k; o.b *= k; o.h = fy * .55 + st * .45; }, 5);
+  // roof covering laid in courses: clay tiles or slates, each a little different, the lower edge of every course standing proud
+  T.shingle = gen(N, (u, v, o) => { const vy = v * 9, row = Math.floor(vy), fy = vy - row, ux = u * 7 + (row % 2) * .5 + h2(row, 3, 150) * .1, colI = Math.floor(ux), fx = ux - colI, id = h2(((colI % 7) + 7) % 7, row, 151), gap = ss(0, .06, Math.min(fx, 1 - fx)), lip = ss(0, .1, fy), n = pf(u, v, 40, 40, 3, 152);
+    const g = (.62 + id * .3 + n * .14) * (.55 + .45 * gap) * (.6 + .4 * lip); o.r = g; o.g = g; o.b = g; o.h = (.25 + .6 * (1 - fy)) * gap * lip + n * .12; }, 5);
   const rBark = ramp([[0, 0x17130f], [.5, 0x3a3128], [1, 0x655849]]);
   T.bark = gen(N, (u, v, o) => { const w = pf(u, v, 4, 4, 2, 110) * .12, r = 1 - Math.abs(2 * pf(u + w, v, 18, 3, 3, 111) - 1), f = pf(u, v, 60, 12, 2, 113); rBark(r * .8 + f * .25, o); o.h = r * .75 + f * .25; }, 6);
   const grey = ramp([[0, 0x8a8a8a], [1, 0xf2f2f2]]), TAU = 6.2832;
@@ -87,11 +90,14 @@ export function makeTextures(hi, maxAniso) {
     const twig = (x0, y0, x1, y1, n, len) => { g.strokeStyle = '#2a2018'; g.lineWidth = 3; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); for (let i = 0; i < n; i++) { const t = i / n, x = lerp(x0, x1, t), y = lerp(y0, y1, t), L = len * (1 - t * .55); for (const s of [-1, 1]) { g.strokeStyle = `hsl(${128 + R() * 28},${26 + R() * 14}%,${11 + R() * 13}%)`; g.lineWidth = 1.6; g.beginPath(); g.moveTo(x, y); g.lineTo(x + L * (.45 + R() * .3), y + s * L * (.7 + R() * .4) + L * .2); g.stroke(); } } };
     twig(4, N * .5, N - 6, N * .52, 90, N * .2); twig(N * .2, N * .5, N * .75, N * .2, 50, N * .13); twig(N * .25, N * .5, N * .8, N * .82, 50, N * .13); twig(N * .5, N * .5, N * .95, N * .36, 30, N * .09); twig(N * .5, N * .52, N * .95, N * .68, 30, N * .09);
   });
-  T.blade = card(256, (g, N, R) => {
-    for (let i = 0; i < 26; i++) {
-      const x = N * (.08 + R() * .84), h = N * (.4 + R() * .55), bend = (R() - .5) * N * .45, w = (1.3 + R() * 1.7) * N / 128, gr = g.createLinearGradient(0, N, 0, N - h), dry = R() < .3;
-      gr.addColorStop(0, '#33421f'); gr.addColorStop(.55, dry ? '#77753c' : '#5a6b2c'); gr.addColorStop(1, dry ? '#aaa164' : '#8d9850'); g.fillStyle = gr;
-      g.beginPath(); g.moveTo(x - w, N); g.quadraticCurveTo(x + bend * .3, N - h * .6, x + bend, N - h); g.quadraticCurveTo(x + bend * .3 + w, N - h * .6, x + w, N); g.fill();
+  T.blade = card(hi ? 512 : 256, (g, N, R) => { // a tuft: many thin blades, dark at the root, a few dry stalks and seed heads
+    const n = hi ? 70 : 44;
+    for (let i = 0; i < n; i++) {
+      const back = i < n * .45, x = N * (.06 + R() * .88), h = N * (back ? .3 + R() * .4 : .45 + R() * .52), bend = (R() - .5) * N * .5, w = (.7 + R() * 1.15) * N / 128, gr = g.createLinearGradient(0, N, 0, N - h), dry = R() < .16, k = back ? .7 : 1;
+      const col = (r, gg, b) => `rgb(${Math.round(r * k)},${Math.round(gg * k)},${Math.round(b * k)})`;
+      gr.addColorStop(0, col(34, 48, 22)); gr.addColorStop(.5, dry ? col(112, 112, 58) : col(70, 98, 36)); gr.addColorStop(1, dry ? col(168, 158, 96) : col(118, 146, 62)); g.fillStyle = gr;
+      g.beginPath(); g.moveTo(x - w, N); g.quadraticCurveTo(x + bend * .25 - w * .4, N - h * .6, x + bend, N - h); g.quadraticCurveTo(x + bend * .25 + w, N - h * .6, x + w, N); g.fill();
+      if (dry && !back && R() < .6) { g.fillStyle = col(176, 160, 104); for (let j = 0; j < 5; j++) { g.beginPath(); g.ellipse(x + bend * (1 - j * .035) + (j % 2 ? 1 : -1) * N * .006, N - h + j * N * .014, N * .007, N * .012, 0, 0, 6.3); g.fill(); } }
     }
   });
   T.glowRing = null;

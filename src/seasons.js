@@ -10,8 +10,8 @@ import { M, GEO, Batch, glowSprite, height } from './world.js';
 import { BARREL, POT, HOOP } from './village.js';
 
 export const ORDER = ['spring', 'summer', 'autumn', 'winter'], DAYS = 3;
-const WINTER = { snow: .93, grass: [.9, .95, 1], blade: [.8, .85, .8], grow: .5, leafMix: .85, leafA: [.5, .4, .3], leafB: [.42, .36, .3], bare: 1, leafSnow: .75, pineSnow: .6, ice: 1,
-  light: [.8, .84, .95], fog: [.9, .94, 1.02], sky: [.9, .95, 1.04], fogMul: 1.05, cover: .1, fall: .85, fallA: [1, 1, 1], fallB: [.86, .92, 1], fallSize: 52, fallSpeed: 1.5, fallSway: .9, mote: [1, 1, 1], moteO: .25 };
+const WINTER = { low: 1, snow: .93, grass: [.9, .95, 1], blade: [1.5, 1.5, 1.4], grow: .42, leafMix: .85, leafA: [.5, .4, .3], leafB: [.42, .36, .3], bare: 1, leafSnow: .75, pineSnow: .6, ice: 1,
+  light: [1.12, .95, .76], fog: [.94, .95, 1.02], sky: [.9, .95, 1.06], fogMul: 1.05, cover: .1, fall: .85, fallA: [1, 1, 1], fallB: [.86, .92, 1], fallSize: 52, fallSpeed: 1.5, fallSway: .9, mote: [1, 1, 1], moteO: .25 };
 export const SEASONS = {
   spring: { icon: '🌸', look: { grass: [.93, 1.12, .8], blade: [.95, 1.14, .78], leafMix: .8, leafA: [.6, .95, .36], leafB: [1.3, .82, .98], split: .7, soft: .03, cover: -.06, fog: [.98, 1.02, 1.03],
     fall: .7, fallA: [1, .8, .9], fallB: [1, .96, .98], fallSize: 46, fallSpeed: .75, fallSway: 1.5, mote: [1, .9, .95], moteO: .3 } },
@@ -22,7 +22,7 @@ export const SEASONS = {
 };
 // festivals follow the real calendar (month*100 + day, both ends included)
 export const FESTIVALS = {
-  christmas: { icon: '🎄', from: 1201, to: 106, season: 'winter', look: { ...WINTER, snow: 1, cover: .02, fall: 1, fallSize: 60, fallSpeed: 1.25, light: [.86, .86, .92] } },
+  christmas: { icon: '🎄', from: 1201, to: 106, season: 'winter', look: { ...WINTER, snow: 1, cover: .02, fall: 1, fallSize: 60, fallSpeed: 1.25, light: [1.1, .94, .76] } },
 };
 const q = new URLSearchParams(location.search), ps = q.get('season'), pf = q.get('festival'), now = new Date(), md = (now.getMonth() + 1) * 100 + now.getDate();
 const inRange = f => f.from <= f.to ? md >= f.from && md <= f.to : md >= f.from || md <= f.to;
@@ -43,14 +43,14 @@ const Wd = 0x4a3b2c, Wl = 0x6b5a48, Wp = 0x7c6a54, GREEN = 0x2f6a3a, RED = 0xc83
 const FL = [0xe0526a, 0xf0c040, 0xf2f0e6, 0x9a6ad8, 0xf08a3a, 0x5a9ae0, 0xe87aa8];
 const fires = []; // glow sprites that flicker
 export function kit(W, g) {
-  const B = { ST: new Batch(.3), WD: new Batch(.45), PL: new Batch(.28), RF: new Batch(.4), IR: new Batch(.8), CL: new Batch(.28) }, GL = [], c = new THREE.Color();
+  const B = { ST: new Batch(.3), CB: new Batch(.4), WD: new Batch(.45), PL: new Batch(.28), RF: new Batch(.4), IR: new Batch(.8), CL: new Batch(.28) }, GL = [], c = new THREE.Color();
   if (!W.mat.cloth) W.mat.cloth = new THREE.MeshStandardMaterial({ map: W.mat.plaster.map, vertexColors: true, roughness: .9 }); // cloth and paint: snow does not settle on it
   const K = { ...B, W, g,
     put: (b, geo, hex, P, L) => b.add(geo, hex, P ? P.clone().multiply(L) : L),
     glow: (hex, P, L, geo = GEO.box) => { const q = geo.toNonIndexed(); q.applyMatrix4(P ? P.clone().multiply(L) : L); const n = q.attributes.position.count, a = new Float32Array(n * 3); c.set(hex); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } q.setAttribute('color', new THREE.BufferAttribute(a, 3)); q.deleteAttribute('uv'); GL.push(q); },
     lamp: (x, y, z, size = 4.4, hex = 0xffb85a) => { const s = glowSprite(hex, size, 0); s.position.set(x, y, z); g.node.add(s); W.lamps.push(s); },
     fire: (x, y, z, size = 3) => { const s = glowSprite(0xff9a3a, size, .7); s.position.set(x, y, z); g.node.add(s); fires.push(s); },
-    done: () => { for (const [b, k] of [[B.ST, 'stone'], [B.WD, 'wood'], [B.PL, 'plaster'], [B.RF, 'thatch'], [B.IR, 'iron'], [B.CL, 'cloth']]) if (b.g.length) { const m = b.build(W.mat[k]); m.castShadow = m.receiveShadow = true; g.node.add(m); }
+    done: () => { for (const [b, k] of [[B.ST, 'stone'], [B.CB, 'cobble'], [B.WD, 'wood'], [B.PL, 'plaster'], [B.RF, 'thatch'], [B.IR, 'iron'], [B.CL, 'cloth']]) if (b.g.length) { const m = b.build(W.mat[k]); m.castShadow = m.receiveShadow = true; g.node.add(m); }
       if (GL.length) g.node.add(new THREE.Mesh(mergeGeometries(GL), W.glowMat)); },
   };
   return K;
