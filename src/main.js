@@ -110,7 +110,7 @@ function bindInput(canvas) {
     if (k === 'escape') { UI.panelOpen() ? UI.closePanel() : UI.open('settings'); return; }
     const P = { i: 'bag', b: 'bag', l: 'quests', j: 'quests', c: 'hero', m: 'map', p: 'social', t: G.others.size ? 'chat' : undefined }[k]; if (P) { UI.open(P); return; }
     if (UI.panelOpen()) return;
-    if (k >= '1' && k <= '4' && k.length === 1) { if (+k <= CLASSES[G.me.c.cls].skills.length) GM.useSkill(+k - 1); } else if (k === 'q') GM.usePotion(); else if (k === 'f') GM.callPet(); else if (k === 'shift') GM.roll(); else if (k === 'e' || k === 'f' || k === 'enter') GM.interact(); else if (k === 'tab') cycleTarget();
+    if (k >= '1' && k <= '4' && k.length === 1) { if (+k <= CLASSES[G.me.c.cls].skills.length) GM.useSkill(+k - 1); } else if (k === 'q') GM.usePotion(); else if (k === 'f') GM.callPet(); else if (k === 'g') GM.toggleDragon(); else if (k === 'shift') GM.roll(); else if (k === 'e' || k === 'f' || k === 'enter') GM.interact(); else if (k === 'tab') cycleTarget();
   });
   addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
   addEventListener('blur', () => { for (const k in keys) keys[k] = false; G.input.btn = false; });
@@ -151,6 +151,7 @@ function updateCamera(dt) {
   const cam = G.cam, me = G.me; let tx = 0, ty = 9, tz = 0, d = 52, pitch = .3;
   if (me) {
     tx = me.x; ty = Math.max(me.y, -.3) + 1.8; tz = me.z; d = cam.dist; pitch = cam.pitch;
+    if (me.alt > 0) { const k = Math.min(1, me.alt / 12); d *= 1 + .6 * k; pitch = Math.max(pitch, .24 * k); } // on the dragon: step back and look down a little, to see the land go by
     if (G.fitting) { cam.yaw = angLerp(cam.yaw, me.ry + .35, Math.min(1, dt * 4)); d = 5.2; pitch = .1; ty -= .55; const s = innerWidth > innerHeight * 1.2 ? 1.15 : 0; tx += Math.cos(cam.yaw) * s; tz -= Math.sin(cam.yaw) * s; } // the fitting room: look at the hero from the front, a little to the side of the wardrobe list
     else if (me.inside) { d = Math.min(d, 9.5); pitch = Math.max(pitch, .45); ty -= .3; } // indoors: a little closer and from higher up, and the view only turns when you turn it
     else if (me.moving && G.now - cam.lastDrag > 2.5 && G.input.y > -.3 && !me.down) cam.yaw = angLerp(cam.yaw, me.ry + Math.PI, Math.min(1, dt * .9));

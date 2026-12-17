@@ -5,6 +5,7 @@ import { G } from './state.js';
 import { GEO, glowSprite, TEX, rockGeo, boxUV } from './world.js';
 import { lerp } from './util.js';
 import * as CH from './chars.js';
+import { NAT } from './nature.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const mats = new Map(), caps = new Map();
@@ -59,6 +60,7 @@ const GS = (h, s, l) => ({ r: [0, .41, .752, 1], h: [345, 40], s: .2, to: [h, s,
   GB = (h, s, l) => ({ r: [0, 0, .23, .38], s: .1, to: [h, s, l] }), GH = (h, s, l) => ({ r: [.665, .02, 1, .322], s: .08, to: [h, s, l] });
 const MS = (h, s, l) => [[.02, .02, .352, .215], [0, .478, .362, .674], [0, .674, .47, 1]].map(r => ({ r, s: .1, to: [h, s, l] })), MV = (h, s, l, sa) => [[0, .215, .336, .488], [.336, 0, .655, .372]].map(r => ({ r, s: 0, to: [h, s, l, sa] })),
   MB = (h, s, l, sa = 0) => ({ r: [.322, .372, .772, .713], grey: true, to: [h, s, l, sa] });
+const GL = (h, sm, lm) => [{ r: [0, 0, 1, 1], h: [200, 325], to: [h, sm, lm] }], GE = h => [{ r: [0, 0, 1, 1], h: [28, 72], s: .3, to: [h, 1, 1] }];
 const RIG = {
   rogue: ['thief', { daggers: 1 }],
   warrior: ['knight', { blade: 1 }], ranger: ['archer', { bow: 1 }], mage: ['wizard', { orb: 1, staff: 1 }], druid: ['shaman', { orb: 1 }],
@@ -77,7 +79,10 @@ const RIG = {
   man2: ['man', { scale: 1.01, rc: [MS(175, .8, .9), MV(30, 1, .9, .3), MB(22, 1, .58, .55)] }],
   guard: ['guard', { rc: [{ r: [.03, 0, .31, 1], h: [340, 25], to: [215, .9, .9] }] }], guard2: ['guard', { scale: 1.04 }],
   hunter: ['erika', { scale: .98 }], traveller: ['akai', { tint: 0xd8d0c0, scale: 1.02 }],
-  hollow: ['nightshade', { tint: 0xb4a8cc, melee: 'swipe' }], warden: ['dreyar', { tint: 0xb0a4b8, emissive: 0x16040a, sword: 0xff4a6a }], thorn: ['pumpkin', { tint: 0xa8c886 }],
+  // gloomlings: one generated imp; its cousins are the same body with the violet skin and the yellow eyes turned to another colour
+  gloom: ['gloomling', { arm: 'club', armSize: 1.25 }], mire: ['gloomling', { rc: [GL(135, .9, .7), GE(82)], arm: 'cleaver', armSize: 1.25 }], tide: ['gloomling', { rc: [GL(190, .95, .72), GE(186)], arm: 'trident', armSize: 1.15 }], ash: ['gloomling', { rc: [GL(-1, .1, .55), GE(22)], arm: 'ember', armSize: 1.25 }],
+  marsh: ['gloomling', { rc: [GL(150, .8, .62), GE(74)], crown: 1, arm: 'root' }],
+  hollow: ['nightshade', { tint: 0xb4a8cc, melee: 'slash', arm: 'scythe' }], warden: ['dreyar', { tint: 0xb0a4b8, emissive: 0x16040a, sword: 0xff4a6a }], thorn: ['pumpkin', { tint: 0xa8c886, melee: 'slash', arm: 'thorn' }],
 };
 const PLAYER = { warrior: 1, ranger: 1, mage: 1, druid: 1, rogue: 1 }, _c1 = new THREE.Color(), _c2 = new THREE.Color();
 // ---- the wardrobe: what a hero can wear on top of their class (data in WARDROBE, src/data.js) ----
@@ -122,6 +127,7 @@ function rigged(o, [key, r = {}]) {
     P(sw, GEO.box, steel, 0, .66, 0, .1, 1.02, .024); const tipB = P(sw, GEO.cone, steel, 0, 1.24, 0, .1, .15, .024); tipB.rotation.y = Math.PI / 4; P(sw, GEO.box, mat('metal', 0x9aa4b4, .3, .9), 0, .62, 0, .022, .9, .03);
     P(sw, GEO.box, gold, 0, .13, 0, .34, .055, .07); for (const sd of [-1, 1]) P(sw, GEO.sph, gold, sd * .17, .13, 0, .075); P(sw, GEO.cyl, mat('leather', 0x2a4a9a, .7), 0, .01, 0, .045, .2, .045); P(sw, GEO.sph, gold, 0, -.11, 0, .08);
   }
+  if (g && r.arm && ARMS[r.arm]) { const w = new THREE.Group(); g.add(w); if (POLES[r.arm]) w.rotation.set(0, .34, -Math.PI / 2 + .1); else w.rotation.x = r.armTurn ?? 0; w.scale.setScalar(r.armSize ?? 1); ARMS[r.arm](w); } // an enemy's weapon
   const gL = u.gripL;
   if (gL && r.bow) { // a recurve bow in the left fist: upright when the arm points at the target, string towards the archer
     const R = .62, arc = 1.9, b = new THREE.Group(), wood = mat('wood', 0x9a6230, .7); gL.add(b); b.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0)));
@@ -141,9 +147,10 @@ function rigged(o, [key, r = {}]) {
   if (g && r.orb) { const gl = glowSprite(o.color ?? 0xb48cff, .42, .55); gl.position.y = .02; g.add(gl); }
   if (g && r.hammer) { P(g, GEO.cyl, mat('wood', 0x8a6a48, .8), 0, .16, 0, .035, .42, .035); P(g, GEO.box, mat('metal', 0x6a6a72, .5, .8), 0, .36, 0, .2, .1, .1); }
   // things worn on the head or carried: fixed to the bone in its rest pose
-  const wear = (bone, y, build) => { const hb = u.bone(bone); if (!hb) return; root.updateMatrixWorld(true); const h = new THREE.Group(); hb.getWorldPosition(h.position); h.position.y += y * sc; h.scale.setScalar(sc); root.add(h); build(h); root.updateMatrixWorld(true); hb.attach(h); };
-  wear('Head', .17, h => { u.hatAnchor = h; }); wear('Spine2', .16, h => { u.capeAnchor = h; h.position.z -= .12 * sc; }); if (PLAYER[o.look]) dressUp(root, o);
+  const wear = (bone, y, build) => { const hb = u.bone(bone); if (!hb) return; root.updateMatrixWorld(true); const h = new THREE.Group(); hb.getWorldPosition(h.position); root.worldToLocal(h.position); h.position.y += y; root.add(h); build(h); root.updateMatrixWorld(true); hb.attach(h); }; // in the model's own measure, so that a giant's crown grows with the giant
+  wear('Head', .17, h => { u.hatAnchor = h; }); wear('Spine2', .16, h => { u.capeAnchor = h; h.position.z -= .12; }); if (PLAYER[o.look]) dressUp(root, o);
   if (r.hat) wear('Head', .17, h => { u.ownHat = h; HATS.straw(h); });
+  if (r.crown) wear('Head', .25, h => { const bk = mat('bark', 0x8a9a80, .9); for (let i = 0; i < 7; i++) { const an = i / 7 * 6.283, sp = P(h, GEO.cone, bk, Math.sin(an) * .15, 0, Math.cos(an) * .15 - .02, .05, .24, .05); sp.rotation.set(Math.cos(an) * .6, 0, -Math.sin(an) * .6); } });
   if (r.basket) wear('LeftHand', -.16, h => { const wick = mat('thatch', 0xb08a52, 1), b = new THREE.Mesh(new THREE.CylinderGeometry(.16, .12, .15, 14, 1, true), wick), bot = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, .02, 14), wick), hd = new THREE.Mesh(new THREE.TorusGeometry(.15, .012, 6, 14, Math.PI), wick);
     b.material.side = THREE.DoubleSide; bot.position.y = -.07; hd.position.y = .06; h.add(b, bot, hd); for (let i = 0; i < 5; i++) { const f = new THREE.Mesh(GEO.sph, mat('cloth', [0x6ad98a, 0xe07aa0, 0xe0c050, 0x7ab0e0, 0x5ab868][i], .9)); f.scale.setScalar(.075); f.position.set(Math.sin(i * 1.3) * .07, .05, Math.cos(i * 1.3) * .07); h.add(f); } });
   ground(root, 1.1);
@@ -319,31 +326,155 @@ export function makeBat() {
   u.anim = (dt, s) => { u.phase += dt * 15; if (u.atkT > 0) u.atkT -= dt * 3; const k = Math.sin(u.phase); u.w[0].rotation.z = -k * .8; u.w[1].rotation.z = k * .8; b.position.y = s.dead ? .25 : 1.8 + Math.sin(u.phase * .2) * .2 - Math.max(u.atkT, 0) * .6; b.position.z = Math.max(u.atkT, 0) * .5; };
   return finish(root, u, 1, .7);
 }
-let golemGeos = null;
+let golemGeos = null, golemMats = null;
+// The Hollow's golem: a giant stacked from real boulders (the photo-surfaced rocks of the landscape when they loaded, hand-built ones otherwise),
+// with joints at shoulders, elbows, hips and knees, a crystal heart in the chest and crystals growing out of its back.
 export function makeGolem() {
-  if (!golemGeos) golemGeos = [3.1, 8.2, 11.7, 17.4].map(s => boxUV(rockGeo(s, 2, 1), 1.1));
-  const root = new THREE.Group(), b = new THREE.Group(), u = { phase: 0, dead: 0 }, m = mat('rock', 0xb8aee0, .9), m2 = mat('rock', 0x8a82b0, .9), cr = bas(0xb58cff), cg = new THREE.CylinderGeometry(.1, .5, 1, 6); root.add(b);
-  const R = (p, i, x, y, z, sx, sy, sz, mm = m) => P(p, golemGeos[i % 4], mm, x, y, z, sx, sy, sz);
-  R(b, 0, 0, 2.6, 0, 2.6, 2.3, 1.9); R(b, 1, 0, 1.45, 0, 1.7, 1.1, 1.3, m2); const head = R(b, 2, 0, 3.95, .15, 1.1, 1, 1.1); P(b, GEO.box, bas(0x7fe0ff), 0, 3.98, .62, .55, .1, .1);
-  for (const [x, y, z, s] of [[-.6, 3.7, -.6, .5], [.5, 3.9, -.7, .7], [0, 3.3, -.95, .6], [.95, 3.5, -.5, .4], [-1.05, 3.6, -.2, .45]]) { const c = P(b, cg, cr, x, y, z, s * .6, s * 2.2, s * .6); c.rotation.set(-.5, 0, -x * .5); }
-  const g = glowSprite(0xb58cff, 5, .45); g.position.set(0, 3.6, -.8); b.add(g);
-  u.arms = [-1, 1].map(s => { const a = new THREE.Group(); a.position.set(s * 1.55, 3.2, 0); b.add(a); R(a, 3, 0, 0, 0, 1.2, 1.1, 1.2, m2); R(a, 1, 0, -.95, 0, .85, 1.5, .85); R(a, 0, 0, -2.05, 0, 1.15, 1.1, 1.15, m2); return a; });
-  u.legs = [-1, 1].map(s => { const l = new THREE.Group(); l.position.set(s * .6, 1.1, 0); b.add(l); R(l, 2, 0, -.5, 0, .95, 1.3, 1, m2); return l; });
-  u.anim = (dt, s) => { u.phase += dt * (s.moving ? 5 : 1.2); if (u.atkT > 0) u.atkT -= dt * 1.6; const a = Math.max(u.atkT, 0), k = s.moving ? Math.sin(u.phase) : 0; u.legs[0].rotation.x = k * .5; u.legs[1].rotation.x = -k * .5; u.arms[0].rotation.x = -k * .4 - Math.sin(a * Math.PI) * 2.6; u.arms[1].rotation.x = k * .4 - Math.sin(a * Math.PI) * 2.6; b.position.y = Math.abs(k) * .08; u.dead += ((s.dead ? 1 : 0) - u.dead) * Math.min(1, dt * 4); b.rotation.x = -u.dead * 1.45; };
+  if (!golemGeos) {
+    if (NAT.rocks) { golemGeos = NAT.rocks.map(g => g.clone().scale(.5, .5, .5)); const a = NAT.rockMat.clone(), b = NAT.rockMat.clone(); a.color.setRGB(1.5, 1.44, 1.8); b.color.setRGB(1.02, .97, 1.32); for (const m of [a, b]) { m.side = THREE.FrontSide; m.envMapIntensity = .5; if (!G.Q.high) m.normalMap = null; } golemMats = [a, b]; }
+    else { golemGeos = [3.1, 8.2, 11.7, 17.4].map(s => boxUV(rockGeo(s, 2, 1), 1.1)); golemMats = [mat('rock', 0xb8aee0, .9), mat('rock', 0x8a82b0, .9)]; }
+  }
+  const root = new THREE.Group(), b = new THREE.Group(), u = { phase: 0, dead: 0, br: Math.random() * 6 }, [m, m2] = golemMats, cr = bas(0xb58cff), cg = new THREE.CylinderGeometry(.1, .5, 1, 6), n = golemGeos.length; root.add(b); let ri = 0;
+  // one boulder: a different rock each time, turned a different way, so no two look alike
+  const R = (p, x, y, z, sx, sy, sz, mm = m) => { const o = P(p, golemGeos[ri % n], mm, x, y, z, sx, sy, sz); o.rotation.set(ri * 1.7, ri * 2.3, ri * .9); ri++; return o; };
+  const J = (p, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); p.add(g); return g; };
+  const shard = (p, x, y, z, s, rx, rz) => { const c = P(p, cg, cr, x, y, z, s * .6, s * 2.2, s * .6); c.rotation.set(rx, 0, rz); return c; };
+  R(b, 0, 1.55, 0, 1.7, 1, 1.35, m2);                                        // pelvis
+  const torso = J(b, 0, 1.9, 0); R(torso, 0, .35, 0, 1.9, 1.1, 1.5, m2); R(torso, 0, 1.15, 0, 2.9, 2, 2.1); R(torso, -.75, 1.75, .1, 1.2, .9, 1.2, m2); R(torso, .75, 1.75, .1, 1.2, .9, 1.2, m2);
+  const heart = P(torso, GEO.oct, cr, 0, 1.15, .95, .34, .5, .22), hg = glowSprite(0xb58cff, 1.9, .6); hg.position.set(0, 1.15, 1.12); torso.add(hg);
+  for (const [x, y, z, s] of [[-.6, 1.9, -.75, .5], [.5, 2.1, -.85, .7], [0, 1.5, -1.05, .6], [.95, 1.7, -.6, .4], [-1.05, 1.8, -.35, .45], [.3, 1.1, -1.05, .4]]) shard(torso, x, y, z, s, -.5, -x * .5);
+  const bg = glowSprite(0xb58cff, 5, .4); bg.position.set(0, 1.8, -.9); torso.add(bg);
+  const head = J(torso, 0, 2.3, .2); R(head, 0, 0, 0, 1.15, 1, 1.15); R(head, 0, -.32, .28, .8, .45, .7, m2); for (const s of [-1, 1]) P(head, GEO.sph, bas(0x9feaff), s * .2, .05, .5, .1, .05, .05); const eg = glowSprite(0x7fe0ff, 1.5, .6); eg.position.set(0, .05, .56); head.add(eg);
+  u.arms = [-1, 1].map(s => {
+    const sh = J(torso, s * 1.75, 1.6, 0); R(sh, 0, 0, 0, 1.35, 1.2, 1.35, m2); R(sh, s * .05, -.8, 0, .9, 1.2, .9);
+    const el = J(sh, s * .05, -1.45, 0); shard(el, s * .3, .05, -.1, .28, -.4, -s * .9); R(el, 0, -.55, .05, 1.05, 1.3, 1.05, m2); R(el, 0, -1.4, .1, 1.35, 1.2, 1.35);
+    return [sh, el];
+  });
+  u.legs = [-1, 1].map(s => {
+    const hip = J(b, s * .62, 1.45, 0); R(hip, 0, -.4, 0, 1, 1.1, 1.05);
+    const kn = J(hip, 0, -.82, .02); R(kn, 0, -.3, 0, .9, 1, .95, m2); R(kn, 0, -.56, .18, 1.1, .32, 1.4);
+    return [hip, kn];
+  });
+  u.anim = (dt, s) => {
+    u.phase += dt * (s.moving ? 4.6 : 0); u.br += dt; if (u.atkT > 0) u.atkT -= dt * 1.6; const a = Math.max(u.atkT, 0), up = Math.sin(a * Math.PI), sw = Math.sin(u.phase), k = s.moving ? 1 : 0, breath = Math.sin(u.br * 1.3);
+    u.legs.forEach(([hip, kn], i) => { const q = i ? -sw : sw; hip.rotation.x = q * .5 * k; kn.rotation.x = Math.max(0, -q) * .7 * k; });
+    u.arms.forEach(([sh, el], i) => { const q = i ? sw : -sw; sh.rotation.x = q * .4 * k - up * 2.7; sh.rotation.z = (i ? 1 : -1) * (.08 + breath * .02 - up * .25); el.rotation.x = -.25 - Math.max(0, q) * .3 * k - up * .5 + Math.max(0, .5 - a) * (a > 0 ? 1.2 : 0); });
+    torso.rotation.y = sw * .12 * k; torso.rotation.z = Math.cos(u.phase) * .04 * k; torso.rotation.x = .06 + breath * .015 - up * .28 + (a > 0 && a < .45 ? (.45 - a) * 1.5 : 0); head.rotation.y = Math.sin(u.br * .5) * .12; head.rotation.x = -up * .2;
+    b.position.y = Math.abs(sw) * .1 * k - (a > 0 && a < .45 ? (.45 - a) * .5 : 0); const pulse = .75 + .25 * Math.sin(u.br * 2.4) + up * .6; hg.material.opacity = .6 * pulse; heart.scale.set(.34 * (1 + up * .3), .5 * (1 + up * .3), .22);
+    u.dead += ((s.dead ? 1 : 0) - u.dead) * Math.min(1, dt * 4); b.rotation.x = -u.dead * 1.45; if (u.dead > .01) { hg.material.opacity *= 1 - u.dead; bg.material.opacity = .4 * (1 - u.dead); eg.material.opacity = .6 * (1 - u.dead); }
+  };
   return finish(root, u, 1, 3.4);
 }
+// ---------- what enemies carry ----------
+const POLES = { trident: 1, root: 1, scythe: 1 }; // long things are carried upright, like a staff; the rest points out of the thumb side of the fist
+// Each builder fills a group that sits in the right fist with its long axis along +y (the hand holds it at y = 0).
+const ARMS = {
+  club(w) { const wood = mat('wood', 0x6a4a2c, .85), bone = mat(null, 0xe6dcc2, .5); P(w, GEO.trunk, wood, 0, .14, 0, .06, .42, .06).rotation.x = Math.PI; P(w, GEO.sph, wood, 0, .4, 0, .17, .26, .17); for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283, sp = P(w, GEO.cone, bone, Math.sin(a) * .08, .4 + (i % 2 ? .05 : -.04), Math.cos(a) * .08, .035, .1, .035); sp.rotation.set(Math.cos(a) * 1.4, 0, -Math.sin(a) * 1.4); } },
+  cleaver(w) { const iron = mat('metal', 0x66705e, .55, .7), bone = mat(null, 0xe0d6bc, .5); P(w, GEO.cyl, bone, 0, .04, 0, .04, .22, .04); P(w, GEO.sph, bone, 0, -.08, 0, .07); P(w, GEO.box, iron, 0, .3, .07, .018, .3, .2); P(w, GEO.box, mat('metal', 0x9aa890, .4, .8), 0, .3, .17, .01, .3, .03); },
+  trident(w) { const shaft = mat('wood', 0x8aa6a0, .7), coral = mat(null, 0xdff2ee, .4); P(w, GEO.cyl, shaft, 0, .16, 0, .032, .86, .032); P(w, GEO.box, coral, 0, .58, 0, .2, .03, .03); for (const x of [-.09, 0, .09]) P(w, GEO.cone, coral, x, .7 + (x ? 0 : .05), 0, .035, x ? .22 : .3, .035); },
+  ember(w) { const coal = mat('wood', 0x2a2320, .95); P(w, GEO.trunk, coal, 0, .14, 0, .055, .44, .055).rotation.x = Math.PI; P(w, GEO.rock, coal, 0, .4, 0, .2, .22, .2); P(w, GEO.rock, bas(0xff7a2a), 0, .41, 0, .15, .17, .15); const g = glowSprite(0xff8a3a, .7, .7); g.position.y = .42; w.add(g); },
+  root(w) { const bk = mat('wood', 0x8f7a4e, .9); P(w, GEO.trunk, bk, 0, .22, 0, .07, .95, .07).rotation.x = Math.PI; P(w, GEO.rock, bk, .03, .7, 0, .17, .12, .17); for (let i = 0; i < 4; i++) { const a = i * 1.7, t = P(w, GEO.cone, bk, Math.sin(a) * .07, .6 + i * .05, Math.cos(a) * .07, .035, .2, .035); t.rotation.set(Math.cos(a) * .9, 0, -Math.sin(a) * .9); } P(w, GEO.sph, bas(0xd8ff6a), .03, .76, 0, .16); const g = glowSprite(0xd8ff6a, .9, .7); g.position.set(.03, .74, 0); w.add(g); },
+  scythe(w) { const wood = mat('wood', 0x2e2830, .8), steel = mat('metal', 0x6a6478, .4, .9); P(w, GEO.cyl, wood, 0, .3, 0, .04, 1.5, .04); const b1 = P(w, GEO.box, steel, 0, 1.02, .2, .02, .11, .46); b1.rotation.x = .25; const b2 = P(w, GEO.cone, steel, 0, .93, .56, .02, .36, .09); b2.rotation.x = 1.95; P(w, GEO.box, bas(0xb48cff), 0, .975, .22, .008, .02, .44).rotation.x = .25; },
+  thorn(w) { const bk = mat('bark', 0xc8beb0, .95); P(w, GEO.trunk, bk, 0, .3, 0, .1, .95, .1).rotation.x = Math.PI; P(w, GEO.rock, bk, 0, .78, 0, .26, .3, .26); for (let i = 0; i < 7; i++) { const a = i * 2.4, t = P(w, GEO.cone, mat(null, 0x3a2a1c, .6), Math.sin(a) * .1, .5 + i * .06, Math.cos(a) * .1, .04, .16, .04); t.rotation.set(Math.cos(a) * 1.3, 0, -Math.sin(a) * 1.3); } },
+};
+// ---------- the dragon you ride ----------
+// Built by hand: a body turned on a lathe, a neck and a tail of segments that sway, four legs that tuck in on the wing, and wings of skin
+// stretched over finger bones that beat in two parts (arm and hand). It wears the colour of its rider.
+// userData: anim(dt, { fly: 0 on the ground .. 1 in the air, speed: 0..1, fire: 0..1 }), seat (where the rider sits), mouth (where the fire comes from)
+let dragonTex = null;
+function dragonSkins() {
+  if (dragonTex) return dragonTex;
+  const mk = draw => { const c = document.createElement('canvas'); c.width = c.height = 256; draw(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const scale = mk(g => { g.fillStyle = '#bdbdbd'; g.fillRect(0, 0, 256, 256); for (let r = 0; r < 18; r++) for (let i = -1; i < 9; i++) { const x = i * 32 + (r % 2 ? 16 : 0) + 16, y = r * 16 - 10, gr = g.createRadialGradient(x, y, 2, x, y + 5, 21); gr.addColorStop(0, '#ffffff'); gr.addColorStop(.7, '#c2c2c2'); gr.addColorStop(1, '#7c7c7c'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, 17, 0, Math.PI); g.fill(); g.strokeStyle = 'rgba(30,30,30,.5)'; g.lineWidth = 1.4; g.stroke(); } });
+  const skin = mk(g => { const gr = g.createLinearGradient(0, 0, 256, 0); gr.addColorStop(0, '#9a9a9a'); gr.addColorStop(.5, '#f4f4f4'); gr.addColorStop(1, '#b0b0b0'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256); g.strokeStyle = 'rgba(60,40,40,.28)'; for (let i = 0; i < 26; i++) { g.lineWidth = .6 + (i % 3) * .5; g.beginPath(); g.moveTo(150 + Math.sin(i * 7.1) * 30, 40 + Math.cos(i * 3.3) * 20); g.quadraticCurveTo(128 + Math.sin(i * 1.7) * 90, 128, Math.sin(i * 2.9) * 128 + 128, 256); g.stroke(); } });
+  scale.repeat.set(5, 4); return dragonTex = { scale, skin };
+}
+const dragonMats = new Map();
+export function makeDragon(color = 0xd0432a) {
+  let M = dragonMats.get(color);
+  if (!M) {
+    const T = dragonSkins(), hsl = {}, c = new THREE.Color(color); c.getHSL(hsl); const body = new THREE.Color().setHSL(hsl.h, Math.max(.62, hsl.s), .4), wing = new THREE.Color().setHSL((hsl.h + (hsl.h > .5 && hsl.h < .75 ? -.05 : .045) + 1) % 1, Math.max(.6, hsl.s), .52); // a blue dragon's wings lean to sky blue, the others a step warmer
+    M = { skin: new THREE.MeshStandardMaterial({ color: body, map: T.scale, roughness: .5, metalness: .1 }), belly: new THREE.MeshStandardMaterial({ color: 0xf0dcae, map: T.scale, roughness: .7 }), wing: new THREE.MeshStandardMaterial({ color: wing, map: T.skin, roughness: .75, side: THREE.DoubleSide, emissive: wing, emissiveIntensity: .16 }),
+      horn: new THREE.MeshStandardMaterial({ color: 0xefe4c8, roughness: .4 }), claw: new THREE.MeshStandardMaterial({ color: 0x2b2622, roughness: .5 }), leather: mat('leather', 0x6a4426, .8), eye: bas(0xffd23a), dark: bas(0x120c0a) };
+    dragonMats.set(color, M);
+  }
+  const root = new THREE.Group(), b = new THREE.Group(), u = { ph: Math.random() * 6, f: 0, fire: 0 }; root.add(b);
+  const J = (p, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); p.add(g); return g; };
+  const lathe = (pts, sx, sy) => { const g = new THREE.LatheGeometry(pts.map(q => new THREE.Vector2(q[0], q[1])), 22).rotateX(Math.PI / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setXY(i, p.getX(i) * sx, p.getY(i) * sy); g.computeVertexNormals(); return g; };
+  // a tapering bone or horn from a to b
+  const _a = new THREE.Vector3(), _d = new THREE.Vector3(), UPY = new THREE.Vector3(0, 1, 0);
+  const limb = (p, a, e, r0, r1, m) => { _a.set(...a); _d.set(...e).sub(_a); const len = _d.length(), o = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, len, 7), m); o.position.copy(_a).addScaledVector(_d, .5); o.quaternion.setFromUnitVectors(UPY, _d.normalize()); o.castShadow = true; p.add(o); return o; };
+  const fin = (p, y, z, s) => { const f = P(p, GEO.cone, M.wing, 0, y, z, .05 * s, .3 * s, .22 * s); f.rotation.x = -.5; return f; };
+  // body, belly and saddle
+  const trunk = J(b, 0, .8, 0); P(trunk, lathe([[0, -1.15], [.12, -1.1], [.27, -.85], [.4, -.45], [.47, 0], [.46, .4], [.38, .8], [.27, 1.05], [.16, 1.18], [0, 1.2]], 1, .92), M.skin, 0, 0, 0);
+  P(trunk, lathe([[0, -1.05], [.2, -.85], [.33, -.4], [.39, 0], [.37, .45], [.28, .85], [.15, 1.12], [0, 1.16]], .82, .9), M.belly, 0, -.1, .02);
+  for (let i = 0; i < 6; i++) fin(trunk, .5 - Math.abs(i - 2) * .035, -.85 + i * .3 + (i > 2 ? .35 : 0), i > 2 ? .8 : 1);
+  P(trunk, GEO.sph, M.leather, 0, .4, .12, .62, .2, .66); P(trunk, GEO.box, M.leather, 0, .2, .12, .98, .05, .16); u.seat = J(trunk, 0, .47, .1);
+  // neck and head
+  const neck = [], NR = [.27, .24, .215, .195, .18], NP = [-.85, -.3, 0, .3, .4]; let np = J(trunk, 0, .18, .98);
+  for (let i = 0; i < 5; i++) { const g = J(np, 0, 0, i ? .27 : 0); g.rotation.x = NP[i]; g.userData.r = NP[i]; P(g, GEO.sph, M.skin, 0, 0, .13, NR[i] * 2, NR[i] * 2, .52); P(g, GEO.sph, M.belly, 0, -NR[i] * .3, .15, NR[i] * 1.5, NR[i] * 1.55, .46); fin(g, NR[i] * .95, .12, .62); neck.push(g); np = g; }
+  const head = J(np, 0, 0, .27); head.rotation.x = .45; head.userData.r = .45;
+  P(head, GEO.sph, M.skin, 0, .03, .1, .5, .44, .58); P(head, GEO.sph, M.skin, 0, -.02, .4, .34, .27, .58); P(head, GEO.sph, M.skin, 0, -.01, .64, .26, .2, .22);
+  const jaw = J(head, 0, -.1, .08); P(jaw, GEO.sph, M.belly, 0, -.03, .28, .29, .11, .58); P(jaw, GEO.sph, M.dark, 0, .02, .3, .2, .03, .44);
+  for (const s of [-1, 1]) {
+    P(head, GEO.sph, M.skin, s * .14, .15, .2, .17, .11, .24); P(head, GEO.sph, M.eye, s * .175, .09, .27, .1, .1, .1); P(head, GEO.sph, M.dark, s * .212, .09, .285, .03, .085, .04); P(head, GEO.sph, M.dark, s * .06, .04, .735, .04, .03, .03);
+    limb(head, [s * .12, .18, -.02], [s * .2, .42, -.42], .065, .012, M.horn); limb(head, [s * .2, .02, 0], [s * .38, .06, -.22], .045, .01, M.horn);
+    for (let i = 0; i < 3; i++) { const tth = P(jaw, GEO.cone, M.horn, s * (.11 - i * .012), .035, .2 + i * .13, .03, .07, .03); }
+  }
+  u.mouth = J(head, 0, -.06, .8);
+  // tail
+  const tail = []; let tp = J(trunk, 0, .02, -1.05); tp.rotation.y = Math.PI;
+  for (let i = 0; i < 8; i++) { const r = .25 - i * .027, g = J(tp, 0, 0, i ? .3 : 0); P(g, GEO.sph, M.skin, 0, 0, .15, r * 2, r * 1.9, .6); if (i < 7) fin(g, r * .9, .15, .55 - i * .04).rotation.x = .5; tail.push(g); tp = g; }
+  P(tp, GEO.oct, M.wing, 0, 0, .42, .46, .05, .56);
+  // legs
+  const legs = [];
+  for (const [sx, z, front] of [[-1, .55, 1], [1, .55, 1], [-1, -.5, 0], [1, -.5, 0]]) {
+    const hip = J(trunk, sx * (front ? .3 : .34), -.16, z); P(hip, GEO.sph, M.skin, 0, -.14, 0, front ? .26 : .34, .42, front ? .3 : .4);
+    const kn = J(hip, 0, -.31, .02); P(kn, CAP(.07, .2), M.skin, 0, -.14, 0); P(kn, GEO.sph, M.skin, 0, -.3, .07, .2, .1, .32); for (let i = -1; i <= 1; i++) { const cl = P(kn, GEO.cone, M.claw, i * .065, -.31, .25, .045, .13, .045); cl.rotation.x = 1.45; }
+    legs.push([hip, kn, front]);
+  }
+  // wings: an arm (shoulder - elbow - wrist) and a hand of three fingers, each with its sheet of skin
+  const S = [0, 0, .1], E = [1.05, .28, -.05], W = [2, .1, .25], Pt = [2, .1, -1.5], Bd = [.15, -.05, -1.25], T1 = [1.35, 0, .5], T2 = [1.25, 0, -.85], T3 = [.65, 0, -1.72];
+  const sheet = (pts, sag) => { // a fan of skin over the given outline; the listed edges hang in a little, like cloth between tent poles
+    const out = []; pts.forEach((q, i) => { out.push(q); const n = pts[(i + 1) % pts.length]; if (sag.includes(i)) out.push([(q[0] + n[0]) / 2 * .9 + pts[0][0] * .1, (q[1] + n[1]) / 2, (q[2] + n[2]) / 2 * .9 + pts[0][2] * .1]); });
+    const cx = out.reduce((a, q) => a + q[0], 0) / out.length, cy = out.reduce((a, q) => a + q[1], 0) / out.length, cz = out.reduce((a, q) => a + q[2], 0) / out.length, pos = [], uv = [];
+    out.forEach((q, i) => { const n = out[(i + 1) % out.length]; for (const v of [[cx, cy, cz], q, n]) { pos.push(v[0], v[1], v[2]); uv.push(Math.abs(v[0]) / 3.4, (v[2] + 1.8) / 2.6); } });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); return g;
+  };
+  const wings = [-1, 1].map(s => {
+    const X = q => [q[0] * s, q[1], q[2]], sh = J(trunk, s * .26, .3, .42), hand = J(sh, W[0] * s, W[1], W[2]);
+    limb(sh, X(S), X(E), .075, .055, M.skin); limb(sh, X(E), X(W), .055, .04, M.skin); limb(sh, X(W), X(Pt), .03, .01, M.skin); const m1 = new THREE.Mesh(sheet([S, E, W, Pt, Bd].map(X), [3]), M.wing); m1.castShadow = true; sh.add(m1);
+    const O = [0, 0, 0], PtL = [0, 0, Pt[2] - W[2]]; for (const t of [T1, T2, T3]) limb(hand, O, X(t), .03, .008, M.skin); limb(hand, O, [0, .16, .12], .03, .005, M.claw);
+    const m2 = new THREE.Mesh(sheet([O, T1, T2, T3, PtL].map(X), [1, 2, 3]), M.wing); m2.castShadow = true; hand.add(m2);
+    return [sh, hand, s];
+  });
+  const glow = glowSprite(0xff8a2a, 1.1, 0); u.mouth.add(glow);
+  u.anim = (dt, s) => {
+    const want = s.fly || 0; u.f += (want - u.f) * Math.min(1, dt * 3.2); const f = u.f, sp = s.speed || 0; u.ph += dt * (2.2 + 3.4 * f - 1.2 * f * sp); const p = u.ph; u.fire += (((s.fire || 0) > 0 ? 1 : 0) - u.fire) * Math.min(1, dt * 14);
+    const amp = (.62 - .26 * sp) * f, beat = Math.sin(p), lag = Math.sin(p - 1);
+    for (const [sh, hand, sd] of wings) { sh.rotation.z = sd * (1.12 * (1 - f) + (.12 + beat * amp) * f); sh.rotation.y = sd * .9 * (1 - f); sh.rotation.x = -.12 * f * beat; hand.rotation.z = sd * (-2.4 * (1 - f) + (lag * amp * .85 - .08) * f); }
+    b.position.y = -beat * .13 * f; b.rotation.x = Math.cos(p) * .03 * f;
+    neck.forEach((g, i) => { g.rotation.x = g.userData.r + Math.sin(p * .5 + i * .7) * .05 + f * (i < 2 ? .22 : -.06) + beat * .03 * f; g.rotation.y = Math.sin(p * .35 + i * .6) * .07 * (1 - f * .5); });
+    head.rotation.x = head.userData.r - f * .22 - u.fire * .25; jaw.rotation.x = .04 + u.fire * .6 + Math.max(0, Math.sin(p * .23)) * .05; glow.material.opacity = u.fire * .9;
+    tail.forEach((g, i) => { g.rotation.y = Math.sin(p * .6 - i * .55) * (.1 + i * .018); g.rotation.x = (i < 2 ? .05 : -.06) * (1 - f) + Math.sin(p - i * .5) * .05 * f + (i === 0 ? -.1 * f : 0); });
+    for (const [hip, kn, front] of legs) { hip.rotation.x = f * (front ? .95 : 1.1); kn.rotation.x = -f * (front ? 1.5 : 1.2); }
+  };
+  u.anim(0, {});
+  return finish(root, u, .9, 2.6);
+}
 export function makeEnemyModel(d) {
-  const melee = (m, dur) => { const at = m.userData.attack; m.userData.attack = () => at('melee', dur); return m; };
+  // an enemy's blow: its own move, and for those that carry a weapon one of three swings, so that no two blows in a row need look alike
+  const melee = (m, dur, armed) => { const at = m.userData.attack, K = armed ? ['melee', 'backhand', 'chop'] : ['melee']; m.userData.attack = () => at(K[Math.floor(Math.random() * K.length)], dur); return m; };
   switch (d.model) {
-    case 'blob': return makeShade(d);
+    case 'blob': return CH.hasChar('gloomling') ? melee(makeHumanoid({ look: d.skin || 'gloom', scale: d.scale || 1 }), .5, true) : makeShade(d);
     case 'wolf': if (CH.hasCreature('fox')) { const m = CH.makeCreature('fox', { scale: (d.scale || 1) * 1.15 }); ground(m, 1.3); return m; } return makeQuad('wolf');
     case 'boar': return makeQuad(d.model);
     case 'wisp': return makeWisp(d.ranged);
-    case 'thorn': return melee(makeHumanoid({ look: 'thorn', scale: d.scale || 1 }), .55);
+    case 'thorn': return melee(makeHumanoid({ look: 'thorn', scale: d.scale || 1 }), .55, true);
     case 'bat': return makeBat();
     case 'golem': return makeGolem();
-    case 'warden': return melee(makeHumanoid({ look: 'warden', scale: 2.3 }), .7);
-    default: return melee(makeHumanoid({ look: 'hollow' }), .5);
+    case 'warden': return melee(makeHumanoid({ look: 'warden', scale: 2.3 }), .7, true);
+    default: return melee(makeHumanoid({ look: 'hollow' }), .5, true);
   }
 }
 
@@ -353,9 +484,9 @@ export function makeNode(kind) {
   if (kind === 'herb') { const lm = mat(null, 0xc8e8a0, .85, 0, { map: TEX.leaf, alphaTest: .4, side: THREE.DoubleSide }), pg = new THREE.PlaneGeometry(1, 1); for (let i = 0; i < 4; i++) { const l = P(g, pg, lm, Math.sin(i * 1.6) * .12, .3, Math.cos(i * 1.6) * .12, .75); l.rotation.set(-.5, i * 1.6, 0); l.castShadow = false; } for (let i = 0; i < 5; i++) P(g, GEO.sph, mat(null, 0xf2e6a0, .6), Math.sin(i * 1.3) * .2, .5 + (i % 2) * .08, Math.cos(i * 1.3) * .2, .07); }
   else if (kind === 'mushroom') { for (const [x, z, s] of [[0, 0, 1], [.28, .14, .6], [-.2, .24, .72]]) { P(g, GEO.cyl, mat(null, 0xe8dcc4, .8), x, .17 * s, z, .1 * s, .34 * s, .1 * s); P(g, GEO.sph, mat('leather', 0xb8663a, .6), x, .37 * s, z, .44 * s, .26 * s, .44 * s); } }
   else if (kind === 'moonpetal') { P(g, GEO.cyl, mat(null, 0x3a6a4a, .8), 0, .3, 0, .03, .6, .03); for (let i = 0; i < 6; i++) { const a = i * 1.047, p = P(g, GEO.sph, bas(0xa8c8ff), Math.sin(a) * .15, .62, Math.cos(a) * .15, .2, .03, .1); p.rotation.y = a + 1.57; } P(g, GEO.sph, bas(0xffffff), 0, .64, 0, .08); const s = glowSprite(0x9ab8ff, 2.4, .8); s.position.y = .6; g.add(s); }
-  else if (kind === 'ore') { if (!golemGeos) makeGolem(); P(g, golemGeos[1], mat('rock', 0xffffff, .9), 0, .35, 0, 1.4, 1.1, 1.2); for (const [x, y, z] of [[.34, .62, .3], [-.38, .5, .12], [0, .82, -.2], [.12, .36, .55], [-.2, .7, .35]]) P(g, GEO.rock, mat('metal', 0xd08a4a, .35, .9), x, y, z, .22); }
+  else if (kind === 'ore') { if (!golemGeos) makeGolem(); P(g, golemGeos[1 % golemGeos.length], mat('rock', 0xffffff, .9), 0, .35, 0, 1.4, 1.1, 1.2); for (const [x, y, z] of [[.34, .62, .3], [-.38, .5, .12], [0, .82, -.2], [.12, .36, .55], [-.2, .7, .35]]) P(g, GEO.rock, mat('metal', 0xd08a4a, .35, .9), x, y, z, .22); }
   else if (kind === 'chest') { const w = mat('wood', 0xd8c4a8, .8), ir = mat('metal', 0x8a8a90, .5, .8); P(g, GEO.box, w, 0, .3, 0, 1.05, .6, .7); const lid = P(g, GEO.cyl, w, 0, .6, 0, .7, 1.05, .7); lid.rotation.z = Math.PI / 2; for (const s of [-1, 0, 1]) { P(g, GEO.box, ir, s * .44, .3, 0, .07, .62, .73); const b = P(g, GEO.cyl, ir, s * .44, .6, 0, .73, .07, .73); b.rotation.z = Math.PI / 2; } P(g, GEO.box, mat('metal', 0xe0b850, .35, .9), 0, .52, .37, .16, .2, .05); const s = glowSprite(0xffd86a, 2.2, .45); s.position.y = .8; g.add(s); }
-  else if (kind === 'lore') { if (!golemGeos) makeGolem(); const r = P(g, golemGeos[0], mat('rock', 0xe0e4ec, .9), 0, 1.15, 0, 1.25, 3, .6); r.rotation.z = .06; P(g, golemGeos[2], mat('rock', 0xd0d4dc, .9), .65, .2, .15, .9, .6, .8); for (let i = 0; i < 5; i++) P(g, GEO.box, bas(0x7fe0ff), (i % 2 ? .1 : -.12), .65 + i * .36, .3, .26 + (i % 3) * .08, .05, .04); const s = glowSprite(0x7fe0ff, 3.6, .4); s.position.set(0, 1.4, .35); g.add(s); }
+  else if (kind === 'lore') { if (!golemGeos) makeGolem(); const r = P(g, golemGeos[0], mat('rock', 0xe0e4ec, .9), 0, 1.15, 0, 1.25, 3, .6); r.rotation.z = .06; P(g, golemGeos[2 % golemGeos.length], mat('rock', 0xd0d4dc, .9), .65, .2, .15, .9, .6, .8); for (let i = 0; i < 5; i++) P(g, GEO.box, bas(0x7fe0ff), (i % 2 ? .1 : -.12), .65 + i * .36, .3, .26 + (i % 3) * .08, .05, .04); const s = glowSprite(0x7fe0ff, 3.6, .4); s.position.set(0, 1.4, .35); g.add(s); }
   return compact(g);
 }
 

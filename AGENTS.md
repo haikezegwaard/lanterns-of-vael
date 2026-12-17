@@ -189,7 +189,27 @@ The owner found the world "blocky, not true to nature, clunky". What changed, an
   `tools/rig/rig.py` now puts the hip joints at the donor's width, slants each leg bone out to the shin, then swings the legs in under the hips
   (feet turned back level) and makes that the rest pose - the same trick as the A-pose to T-pose step for the arms. All five heroes were
   re-rigged from the Tripo originals. `tests/gaitlook.py` shows the stroll and the run of a hero from the front.
-- Not built: enemies with new moves of their own, other players' stroll / sprint animation, a swim stroke.
+- **Enemies (round 27)**: the gloomling is a generated imp (`static/models/gloomling.glb`, Tripo, rigged with the Mixamo skeleton through
+  hand-given landmarks - `rig.py` takes them as a sixth argument for bodies that are not built like a person; prompt and values in
+  `tools/rig/PROMPTS.md`). Mireling, tidecrawler, ashling and the Marshmother are the same body with skin and eyes turned to another colour
+  (`skin` in `ENEMIES`, `GL` / `GE` recolours in `RIG`, `src/models.js`); the Marshmother also wears a crown of thorns. The golem is stacked
+  from the landscape's photo-surfaced boulders with joints at shoulders, elbows, hips and knees (`makeGolem`; the low tier loads only one
+  boulder shape, so every index into `golemGeos` must wrap). Still hand-built from simple shapes: boar, bat, wisp. Mixamo characters: hollow,
+  warden, thornling. Wolf: the fox model. `tests/foes.py` lines enemy models up standing, running and striking.
+- **The dragon (round 28)**: G or the dragon button calls a dragon to ride (`toggleDragon`, `flyStep`, `breath`, `ride` in `game.js`). `me.mount` =
+  riding, `me.alt` = metres above the ground under it (eased to `CRUISE` 17 and back to 0); no collisions in the air, only the map's edge.
+  In the air: nothing can hurt or target you (`hurtMe`, the enemy scan and the target check skip `alt > 2.5`), no skills, roll or using
+  things, and the attack button breathes fire (12 energy, 1.1 s, x1.5 in a 4.2 m circle, bosses take 30%). Landing is refused on water,
+  inside a building's box and off the map. The eleventh value of a player's state is their height while flying (0 on foot), so everybody
+  draws everybody's dragon. The model is hand-built (`makeDragon` in `models.js`: lathe body, swaying neck and tail, wings that beat in two
+  parts, legs that tuck in). It is blue until the rider picks another colour in the hero panel (`c.dragon`, sent to the others as `dc`);
+  a generated model can replace it when there are Tripo credits again.
+  `tests/fly.py` (rules and pictures), `tests/coopfly.py` (two players), `tests/dragon.py` (the model from all sides).
+- **Weapons for enemies (round 28)**: `ARMS` in `models.js` builds what goes in an enemy's right fist (`arm` in `RIG`): club (gloomling),
+  cleaver (mireling), trident (tidecrawler), ember mace (ashling), root staff (Marshmother), scythe (hollow), thorn club (thornling and
+  thornguard); `POLES` are carried upright like a staff. Armed enemies strike with one of three swings (`melee(m, dur, armed)` in
+  `makeEnemyModel`). The warden already had a sword; golem, boar, wolf, bat and wisp have no hands.
+- Not built: generated models for boar and bat (no Tripo credits left this month), enemies with new moves of their own, other players' stroll / sprint animation, a swim stroke.
 - Never put a `//` comment inside a one-line shader string or a one-line arrow function: it silently comments out the rest of the line.
 
 Not checked on any real device: frame rate, loading time of the extra 4 MB, memory on phones.

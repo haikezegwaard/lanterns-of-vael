@@ -260,3 +260,4 @@ input:focus { border-color: var(--gold); }
 .wrow { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 8px; } .chip.wd { font-size: 13.5px; padding: 6px 11px; } .chip.wd.on { background: var(--gold); color: #241a08; border-color: #fff2c0; } .chip.wd em { font-style: normal; opacity: .8; font-size: 12px; } .w-wardrobe h3 { margin: 6px 0 2px; font-size: 14px; } .wcol { flex-wrap: wrap; }
 body:has(#panel.side:not(.hidden)) #prompt { display: none; }
 .ab.petb { width: 50px; height: 50px; right: 176px; bottom: 118px; font-size: 27px; color: #bfe4ff; border-color: #cfe6ff #6a94c0 #34507a #6a94c0; } .ab.petb.on { box-shadow: 0 0 14px 3px rgba(143, 208, 255, .75); }
+.ab.flyb { width: 50px; height: 50px; right: 176px; bottom: 176px; font-size: 27px; color: #ffd0a0; border-color: #ffe0b8 #c08a5a #7a4a24 #c08a5a; } .ab.flyb.on { box-shadow: 0 0 14px 3px rgba(255, 170, 90, .8); }

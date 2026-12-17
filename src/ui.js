@@ -46,6 +46,7 @@ const btn = (label, fn, cls = '') => h('button', { class: 'btn ' + cls, onclick:
 const touch = matchMedia('(pointer:coarse)').matches;
 const hex = c => '#' + c.toString(16).padStart(6, '0');
 const COLORS = [0xc0392b, 0xe67e22, 0xf1c40f, 0x27ae60, 0x16a085, 0x2980b9, 0x8e44ad, 0xe84393];
+const DRAGONS = [0x2a78d8, 0xc0392b, 0xe67e22, 0xf1c40f, 0x27ae60, 0x16a085, 0x8e44ad, 0xe84393, 0x8a8f9c];
 let heroTab = 'attr';
 function talDesc(id) { const T = R.TAL[id]; return Object.keys(T.eff).map(k => { const v = T.eff[k]; return k.startsWith('sk_') ? t('ef.sk', t('sk.' + k.slice(3)), pct(v)) : k.startsWith('cd_') ? t('ef.cd', t('sk.' + k.slice(3)), pct(v)) : t('ef.' + k, k === 'crit' || k === 'frz' || k === 'rootd' ? v : pct(v)); }).join('. ') + '.' + (T.max > 1 ? ' ' + t('ef.per') : ''); }
 let root, panel = null, panelArg = null, mapCv, sel = null, shopTab = 'buy', vp = new THREE.Vector3();
@@ -124,6 +125,7 @@ export function showHud() {
   C.skills.forEach((k, i) => { const b = h('button', { class: 'ab sk s' + i, id: 'sk' + i, title: t('sk.' + k) }, ic(SKILLS[k].ic), h('i'), !touch && h('kbd', null, i + 1), h('em')); hold(b, () => GM.useSkill(i)); a.append(b); });
   const pb = h('button', { class: 'ab pot', id: 'potb' }, ic('health-potion'), h('i'), !touch && h('kbd', null, 'Q'), h('em', { id: 'potn' })); hold(pb, () => GM.usePotion()); a.append(pb);
   const wb = h('button', { class: 'ab petb', id: 'petb', title: t('pet.name') }, ic('wolf-howl'), h('i'), !touch && h('kbd', null, 'F')); hold(wb, () => GM.callPet()); a.append(wb);
+  const fb = h('button', { class: 'ab flyb', id: 'flyb', title: t('fly.name') }, ic('dragon-head'), h('i'), !touch && h('kbd', null, 'G')); hold(fb, () => GM.toggleDragon()); a.append(fb);
   const db = h('button', { class: 'ab dodge', id: 'dodb' }, ic('dodging'), h('i'), !touch && h('kbd', null, '⇧')); hold(db, () => GM.roll()); a.append(db);
   refresh();
 }
@@ -155,7 +157,7 @@ export function frame(dt) {
   portT -= dt; if (portT <= 0) { portT = 15; const pc = $('pface'); if (G.portrait && G.portrait(me.model, pc)) pc.classList.remove('none'); }
   $('xp').firstChild.style.width = (c.lvl >= MAX_LVL ? 100 : c.xp / xpFor(c.lvl) * 100) + '%';
   CLASSES[c.cls].skills.forEach((k, i) => { const cd = Math.max(0, (me.cds[k] || 0) - G.now) / R.skillCd(k), b = $('sk' + i); b.children[0].style.setProperty('--cd', cd); b.classList.toggle('noen', me.en < SKILLS[k].cost); });
-  { const b = $('petb'); b.children[0].style.setProperty('--cd', me.wolf ? 0 : Math.max(0, (me.petCd || 0) - G.now) / 25); b.classList.toggle('on', !!me.wolf); }
+  { const b = $('petb'); b.children[0].style.setProperty('--cd', me.wolf ? 0 : Math.max(0, (me.petCd || 0) - G.now) / 25); b.classList.toggle('on', !!me.wolf); } $('flyb').classList.toggle('on', !!me.mount);
   $('potb').children[0].style.setProperty('--cd', Math.max(0, me.potCd - G.now) / 6); $('dodb').children[0].style.setProperty('--cd', Math.max(0, me.rollCd - G.now) / 1.4);
   for (const el of $('party').children) { const o = G.others.get(el.dataset.id); if (o) { el.querySelector('i').style.width = Math.max(0, o.hp / o.mhp * 100) + '%'; el.classList.toggle('dn', o.down); } }
   const tg = me.target && G.enemies.get(me.target), tf = $('tf');
@@ -310,6 +312,7 @@ const VIEWS = {
         h('h3', null, t('team.combo')), h('div', { class: 'tlist' }, Object.keys(MARKS).map(k => h('div', { class: 'trow on' }, h('span', { class: 'ti', style: 'color:' + hex(MARKS[k].c) }, ic(CLASSES[MARKS[k].cls].ic)), h('div', null, h('b', null, t('combo.' + k)), h('small', null, t('combo.' + k + '.d', t('cls.' + MARKS[k].cls))))))),
         h('small', { class: 'hint' }, t('team.combo.d')));
     }
+    b.append(h('h3', null, '🐉 ' + t('fly.color')), h('div', { class: 'row' }, DRAGONS.map(col => h('button', { class: 'sw' + (GM.dragonHue() === col ? ' on' : ''), style: 'background:' + hex(col), onclick: () => { sfx('click'); GM.dragonColor(col); render(); } }))));
   },
   quests(b) {
     const c = G.me.c, ids = Object.keys(c.quests), tq = R.trackedQuest();

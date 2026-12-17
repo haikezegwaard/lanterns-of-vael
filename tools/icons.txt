@@ -4,3 +4,4 @@ checked-shield targeting crystal-ball heart-wings bleeding-wound cracked-shield 
 visored-helm breastplate gauntlet armored-pants boots gem-pendant hood leather-armor robe pointy-hat leather-boot gloves trousers ring
 knapsack scroll-unfurled three-friends cog health-potion dodging two-coins shiny-purse padlock round-star upgrade shaking-hands conversation rank-3 hanging-sign trophy-cup sword-clash sparkles ore
 hooded-assassin daggers backstab thrown-daggers smoke-bomb plain-dagger domino-mask running-ninja
+dragon-head

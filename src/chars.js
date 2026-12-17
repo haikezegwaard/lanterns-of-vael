@@ -10,6 +10,7 @@ import { G } from './state.js';
 const CFG = {
   // heroes made for this game (generated in Tripo, rigged by tools/rig/rig.py): their textures are already bright, so they are left as they are (raw)
   knight: { h: 1.86, melee: 'slash', raw: 1 }, archer: { h: 1.74, melee: 'slash', raw: 1 }, wizard: { h: 1.84, melee: 'cast', raw: 1 }, shaman: { h: 1.9, melee: 'cast', raw: 1 }, thief: { h: 1.78, melee: 'slash', raw: 1 },
+  gloomling: { h: 1.08, melee: 'slash', raw: 1 },
   paladin: { h: 1.84, melee: 'slash', gain: 1.3, metal: .3, grade: [.6, 1.35, 216, .34, .8] }, erika: { h: 1.74, melee: 'slash', gain: 1.12, grade: [.66, 1.3, 112, .44, .85] }, ganfaul: { h: 1.98, melee: 'cast', gain: 1.1, grade: [.68, 1.35, 268, .5, .85] }, akai: { h: 1.8, melee: 'cast', gain: 1.12, grade: [.66, 1.3, 172, .44, .85] },
   girl: { h: 1.68, melee: 'cast' }, man: { h: 1.74, melee: 'slash' }, guard: { h: 1.8, melee: 'slash' },
   nightshade: { h: 2.0, melee: 'slash', gain: 1.1, grade: [.62, 1.4, 346, .55, .8] }, dreyar: { h: 1.95, melee: 'slash', gain: 1.5 }, pumpkin: { h: 1.9, melee: 'swipe' },

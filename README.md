@@ -143,6 +143,9 @@ Trees are grown with [ez-tree](https://github.com/dgreenheck/ez-tree) (MIT). Bar
 The five heroes were generated with Tripo (tripo3d.ai, free plan: public models, non-commercial use) and rigged with Blender by
 `tools/rig/rig.py`. Villagers and some enemies are Mixamo characters.
 
+The dragon: press G (or the dragon button) outdoors to call your dragon and fly; steer as on foot, Shift flies faster, the attack button
+breathes fire, and G again lands on open ground. Nothing on the ground can reach you in the air. Every player has a dragon in their own colour.
+
 Fighting: the basic attack is a chain of three different moves per class, and the third hits hardest. Every skill has its own motion and a moving
 effect (a leap and a slam, ice that bursts out of the ground, roots, a falling meteor, a shield dome, smoke). An archer kicks away an enemy that
 stands on top of her. The 26 motion clips come from Mixamo (see above).

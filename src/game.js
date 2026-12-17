@@ -130,10 +130,10 @@ function openChest(i) {
   const c = G.me.c; c.chests.push(i); const g = 20 + c.lvl * 8; c.gold += g; c.potions++; G.ui.toast('🪙 +' + g + '  🧪 +1'); sfx('chest'); const [x, z] = CHESTS[i]; FX.column(x, height(x, z), z, 0xffd86a, 30);
   addItem(makeItem(pick(SLOTS), c.lvl, Math.random() < .3 ? 2 : 1)); G.hooks.changed(); saveStore();
 }
-export function teleport(x, z) { const me = G.me; outdoors(); me.x = x; me.z = z; me.y = height(x, z); FX.column(x, me.y, z, 0xffe08a, 30); sfx('travel'); G.cam.snap = true; }
+export function teleport(x, z) { const me = G.me; outdoors(); me.x = x; me.z = z; me.y = height(x, z); me.gy = Math.max(me.y, 0); FX.column(x, me.y, z, 0xffe08a, 30); sfx('travel'); G.cam.snap = true; }
 
 // ================= enemies =================
-const EH = { blob: 1.55, wolf: 1.5, boar: 1.45, wisp: 2.3, thorn: 2.35, bat: 2.7, hollow: 2.35, golem: 5.2, warden: 5.2 };
+const EH = { blob: 1.3, wolf: 1.5, boar: 1.45, wisp: 2.3, thorn: 2.35, bat: 2.7, hollow: 2.35, golem: 5.2, warden: 5.2 };
 function mkEnemy(id, type, lvl, x, z) {
   const d = ENEMIES[type], sc = d.model === 'warden' ? 1 : (d.scale || 1);
   const e = { id, type, lvl, d, x, z, y: height(x, z), ry: Math.random() * 6.28, sx: x, sz: z, hp: eHp(type, lvl), mhp: eHp(type, lvl), dead: false, deadT: 0, target: null, threat: {}, atkCd: rand(.2, d.atk), teleCd: d.tele ? d.tele.every * .6 : 0, frozen: 0, rooted: 0, ac: 0, moving: false, wx: x, wz: z, wt: rand(0, 5), scan: Math.random() * .3, sumI: 0, pop: 0, nx: x, nz: z, nry: 0, fz: 0, combat: false, mk: 0, mkT: 0 };
@@ -162,12 +162,12 @@ function simEnemy(e, dt) {
   e.moving = false; e.fz = now < e.frozen ? 1 : now < e.rooted ? 2 : 0;
   let tg = e.target && playerById(e.target);
   const leash = e.temp ? 400 : 50;
-  if (e.target && (!tg || tg.down || dist(e.x, e.z, e.sx, e.sz) > leash || dist(e.x, e.z, tg.x, tg.z) > (e.temp ? 400 : 46))) { delete e.threat[e.target]; e.target = null; tg = null; e.scan = 0; }
+  if (e.target && (!tg || tg.down || tg.alt > 2.5 || dist(e.x, e.z, e.sx, e.sz) > leash || dist(e.x, e.z, tg.x, tg.z) > (e.temp ? 400 : 46))) { delete e.threat[e.target]; e.target = null; tg = null; e.scan = 0; }
   e.scan -= dt;
   if (e.scan <= 0) {
     e.scan = .35; let best = null, bs = -1;
     for (const p of allPlayers()) {
-      if (p.down || (e.blind === p.id && G.now < e.blindT)) continue; const dd = dist(e.x, e.z, p.x, p.z), th = e.threat[p.id] || 0; let s = -1;
+      if (p.down || p.alt > 2.5 || (e.blind === p.id && G.now < e.blindT)) continue; const dd = dist(e.x, e.z, p.x, p.z), th = e.threat[p.id] || 0; let s = -1;
       if (th > 0 && dd < 46) s = 1000 + th; else if (dd < (e.ev ? 400 : d.aggro) && !(G.peace && G.peace[e.type])) s = 500 - dd; // wisps and bats that the Company made peace with only fight back
       if (s > bs) { bs = s; best = p; }
     }
@@ -252,7 +252,7 @@ function updateEnemyViews(dt) {
 
 // ================= player =================
 export function spawnPlayer(c) {
-  if (G.me) G.scene.remove(G.me.model);
+  if (G.me) { G.scene.remove(G.me.model); if (G.me.dragon) G.scene.remove(G.me.dragon); }
   const me = G.me = { c, id: c.id, st: calcStats(c), x: c.x || 0, z: c.z || 7, y: 0, ry: Math.PI, hp: 1, en: 100, cds: {}, aura: {}, secondAt: 0, combos: 0, atkCd: 0, faceT: 0, rollT: 0, rollCd: 0, potCd: 0, buffs: { shield: 0, eagle: 0, spin: 0, bark: 0, ward: 0 }, target: null, down: false, reviveT: 0, lastCombat: -99, moving: false, seq: 0, kind: '', vx: 0, vz: 0, vry: Math.PI };
   me.hp = me.st.hp; me.y = height(me.x, me.z); G.hour = c.hour || 9; G.day = c.day || 0; SN.apply(true); dress();
   me.model = MD.makeHumanoid({ look: c.cls, color: c.color, ...lookOf(c) }); G.scene.add(me.model); me.lk = lookSig(c); G.world.gcx = null;
@@ -288,7 +288,7 @@ function face(e) { const me = G.me; me.target = e.id; me.ry = Math.atan2(e.x - m
 function inRange(x, z, r, fn) { for (const e of G.enemies.values()) if (!e.dead && dist(x, z, e.x, e.z) - e.rad < r) fn(e); }
 function aimPos(range) { const me = G.me, e = pickTarget(range); if (e) { face(e); return [e.x, e.z]; } return [me.x + Math.sin(me.ry) * 8, me.z + Math.cos(me.ry) * 8]; }
 export function attack() {
-  if (G.me.swim) return; // no fighting while you swim
+  if (G.me.swim || G.me.alt > 0) return; // no fighting while you swim or fly
   const me = G.me, cls = me.c.cls, C = CLASSES[cls]; if (me.down || me.atkCd > 0 || me.rollT > 0 || G.now < me.buffs.spin) return;
   const eagle = G.now < me.buffs.eagle; me.atkCd = C.atkCd * (eagle ? .55 : 1);
   const tg = pickTarget(C.range + (C.melee ? 2 : 4)); if (tg) { face(tg); me.lastCombat = G.now; }
@@ -426,7 +426,7 @@ const SK = {
   bark(me, rm) { anim('cry', .6, 0x8ac06a); sfx('roots'); emitFx({ k: 'bark', x: r2(me.x), z: r2(me.z), r: 14, d: r2(8 + 4 * (rm - 1)) }); },
 };
 export function useSkill(i) {
-  if (G.me.swim) return;
+  if (G.me.swim || G.me.alt > 0) return;
   const me = G.me, c = me.c, k = CLASSES[c.cls].skills[i], S = SKILLS[k]; if (me.down || !S) return;
   if (c.lvl < S.lvl) { G.ui.toast(t('locked', S.lvl)); return; }
   if ((me.cds[k] || 0) > G.now) return;
@@ -438,13 +438,13 @@ export function useSkill(i) {
 }
 export function usePotion() { const me = G.me, c = me.c; if (me.down || c.potions < 1 || me.potCd > G.now || me.hp >= me.st.hp) return; c.potions--; me.potCd = G.now + 6; healMe(Math.round(me.st.hp * .45 * (c.origin === 'farm' ? 1.25 : 1))); sfx('potion'); G.hooks.changed(); }
 export function roll() {
-  if (G.me.swim) return;
+  if (G.me.swim || G.me.alt > 0) return;
   const me = G.me, I = G.input; if (me.down || me.rollCd > G.now) return; me.rollT = .38; me.rollCd = G.now + 1.4; sfx('roll');
   const len = Math.hypot(I.x, I.y), yaw = G.cam.yaw;
   if (len > .15) { me.rdx = (Math.cos(yaw) * I.x - Math.sin(yaw) * I.y) / len; me.rdz = (-Math.sin(yaw) * I.x - Math.cos(yaw) * I.y) / len; me.ry = Math.atan2(me.rdx, me.rdz); } else { me.rdx = Math.sin(me.ry); me.rdz = Math.cos(me.ry); }
 }
 export function hurtMe(dmg) {
-  const me = G.me; if (me.down || me.rollT > 0) return;
+  const me = G.me; if (me.down || me.rollT > 0 || me.alt > 2.5) return;
   dmg = Math.max(1, Math.round(dmg * (1 - me.st.red) * DIFF[me.c.diff].taken * (G.now < me.buffs.shield ? .3 : 1) * (G.now < me.buffs.bark ? .67 : 1) * (G.now < me.buffs.ward ? .5 : 1) * (1 - .1 * Math.min(2, me.aura.warrior || 0)) * (me.wolf ? .65 : 1)));
   me.hp -= dmg; me.lastCombat = G.now; G.ui.num(me.x, me.y + 2, me.z, dmg, 'hurt'); G.ui.flash(); sfx('hurt'); if (me.model.userData.flinch) me.model.userData.flinch();
   if (me.st.second && me.hp > 0 && me.hp < me.st.hp * .3 && G.now > me.secondAt) { me.secondAt = G.now + 60; healMe(Math.round(me.st.hp * .35)); FX.column(me.x, me.y, me.z, 0xffd27a, 24); sfx('revive'); G.ui.toast(t('tl.w_second'), 'gold'); }
@@ -478,6 +478,52 @@ function tryMove(nx, nz) {
   const sw = !rm && h < SWIM && !iced(nx, nz); if (!rm && h < SWIM && !sw && !me.onIce) { me.onIce = true; if (!me.c.flags.iceTip) { me.c.flags.iceTip = 1; G.ui.toast('⛸ ' + t('swim.ice'), 'gold'); } } else if (h >= SWIM) me.onIce = false; if (sw && !me.swim) { if (!me.c.flags.swimTip) { me.c.flags.swimTip = 1; G.ui.toast('🏊 ' + t('swim.tip'), 'gold'); } sfx('splash'); FX.burst(nx, .1, nz, 0xd8ecff, 22, 4.5, .6, .5); } me.swim = sw;
   me.x = nx; me.z = nz; me.y = y; return true;
 }
+// ================= the dragon: call it, climb on, fly =================
+// me.mount: riding (or taking off); me.alt: metres above the ground under the dragon, eased up to CRUISE and back to 0 on landing.
+// In the air nothing on the ground can hurt or follow you, you cannot fight on foot or use things, and the attack button breathes fire.
+const CRUISE = 17, DSPEED = 15, DBLUE = 0x2a78d8;
+// the rider picks the dragon's colour (hero panel); until then it is blue
+export function dragonColor(col) { const me = G.me; me.c.dragon = col; if (me.dragon) { G.scene.remove(me.dragon); me.dragon = null; } saveStore(); G.ui.refresh(); }
+export const dragonHue = () => G.me.c.dragon ?? DBLUE;
+export function toggleDragon() {
+  const me = G.me; if (!me || me.down) return;
+  if (me.mount) { // land: only where a hero can stand
+    const h = height(me.x, me.z); if (h < SWIM || offMap(me.x, me.z) || G.world.inBox(me.x, h + 1, me.z, .8)) { G.ui.toast('🐉 ' + t('fly.noland')); sfx('deny'); return; }
+    me.mount = false; sfx('roll'); return;
+  }
+  if (me.alt > 0) return; if (me.inside) { G.ui.toast('🐉 ' + t('fly.inside')); sfx('deny'); return; } if (me.carry || me.swim) { G.ui.toast('🐉 ' + t('fly.busy')); sfx('deny'); return; }
+  me.mount = true; me.alt = .01; me.gy = Math.max(me.y, 0); me.rollT = 0; me.vx = me.vz = 0; sfx('buff'); FX.column(me.x, me.y, me.z, 0xffd27a, 26); SF.smoke(me.x, me.y, me.z, 2.2, 8, 0xc8c0b0, 1.2);
+  if (!me.c.flags.flyTip) { me.c.flags.flyTip = 1; G.ui.toast('🐉 ' + t('fly.tip'), 'gold'); saveStore(); }
+}
+function flyStep(dt) {
+  const me = G.me, I = G.input, len = Math.hypot(I.x, I.y), yaw = G.cam.yaw; let tvx = 0, tvz = 0;
+  if (me.mount && me.alt > 2 && len > .15) { const k = Math.min(1, len) / len, wx = (Math.cos(yaw) * I.x - Math.sin(yaw) * I.y) * k, wz = (-Math.sin(yaw) * I.x - Math.cos(yaw) * I.y) * k, sp = DSPEED * (I.sprint ? 1.35 : 1); tvx = wx * sp; tvz = wz * sp; me.ry = angLerp(me.ry, Math.atan2(wx, wz), Math.min(1, dt * 3.4)); }
+  const a = Math.min(1, dt * (len > .15 ? 2.4 : 1.6)); me.vx += (tvx - me.vx) * a; me.vz += (tvz - me.vz) * a;
+  const nx = me.x + me.vx * dt, nz = me.z + me.vz * dt; if (offMap(nx, nz)) me.vx = me.vz = 0; else { me.x = nx; me.z = nz; } me.moving = Math.hypot(me.vx, me.vz) > .7; me.gait = 1;
+  // the ground below and a little ahead, so that a hill is climbed before it arrives; never lower than the water
+  const g0 = Math.max(height(me.x, me.z), 0), g = me.mount ? Math.max(g0, height(me.x + me.vx * .7, me.z + me.vz * .7)) : height(me.x, me.z);
+  me.gy += (g - me.gy) * Math.min(1, dt * (g > me.gy ? 4 : 1.6)); me.alt += ((me.mount ? CRUISE : 0) - me.alt) * Math.min(1, dt * (me.mount ? 1.3 : 2.4));
+  if (!me.mount && me.alt < .15) { me.alt = 0; me.vx = me.vz = 0; me.y = height(me.x, me.z); SF.smoke(me.x, me.y, me.z, 2, 6, 0xc8c0b0, 1); return; } // down: the dragon lets you off
+  me.y = me.gy + me.alt; if (I.attack) breath();
+}
+// dragon fire: a gout of flame at whatever is below and ahead
+function breath() {
+  const me = G.me; if (!me.mount || me.alt < 6 || G.now < (me.breathCd || 0) || !me.dragon) return; if (me.en < 12) { me.breathCd = G.now + .5; sfx('deny'); return; }
+  me.breathCd = G.now + 1.1; me.en -= 12; const tg = pickTarget(22), x = tg ? tg.x : me.x + Math.sin(me.ry) * 11, z = tg ? tg.z : me.z + Math.cos(me.ry) * 11, mp = me.dragon.userData.mouth.getWorldPosition(new THREE.Vector3());
+  sfx('fire'); emitFx({ k: 'breath', id: me.id, x1: r2(mp.x), y1: r2(mp.y), z1: r2(mp.z), x: r2(x), z: r2(z) });
+  after(.32, () => { if (G.me !== me) return; sfx('boom'); inRange(x, z, 4.2, e => hitEnemy(e, 1.5 * (e.d.boss ? .3 : 1))); });
+}
+// a rider and their dragon: the dragon carries the hero in its saddle, leans into its turns and noses up and down as it climbs and sinks
+const _sp = new THREE.Vector3();
+function ride(o, m, dt, mine) {
+  if (!((o.alt || 0) > 0)) { if (o.dragon && o.dragon.visible) { o.dragon.visible = false; m.rotation.x = m.rotation.z = 0; } return false; }
+  let d = o.dragon; if (!d) { d = o.dragon = MD.makeDragon((mine ? o.c.dragon : o.dc) ?? DBLUE); G.scene.add(d); } d.visible = true;
+  const ry = mine ? o.vry : o.ry, f = clamp(o.alt / 3.5, 0, 1), idt = 1 / Math.max(dt, 1e-3), tr = angDiff(o.dry ?? ry, ry) * idt, vy = (o.y - (o.dy ?? o.y)) * idt, spd = Math.hypot(o.x - (o.dx ?? o.x), o.z - (o.dz ?? o.z)) * idt; o.dry = ry; o.dy = o.y; o.dx = o.x; o.dz = o.z;
+  o.bank = lerp(o.bank || 0, clamp(-tr * .3, -.55, .55) * f, Math.min(1, dt * 4)); o.pit = lerp(o.pit || 0, clamp(-vy * .045, -.32, .32), Math.min(1, dt * 3));
+  d.position.set(o.x, o.y, o.z); d.rotation.order = 'YXZ'; d.rotation.set(o.pit, ry, o.bank); d.userData.anim(dt, { fly: f, speed: clamp(spd / DSPEED, 0, 1), fire: G.now < (o.fireT || 0) ? 1 : 0 });
+  d.updateMatrixWorld(true); d.userData.seat.getWorldPosition(_sp); m.position.copy(_sp); m.position.y -= .5; m.rotation.order = 'YXZ'; m.rotation.set(o.pit, ry, o.bank); m.userData.anim(dt, { moving: false, act: 'sit', dead: false });
+  return true;
+}
 function updateMe(dt) {
   const me = G.me, I = G.input, st = me.st; me.atkCd -= dt;
   if (me.down) {
@@ -487,6 +533,7 @@ function updateMe(dt) {
   }
   me.en = Math.min(st.en, me.en + st.enr * (1 + .25 * (me.aura.mage || 0)) * dt);
   if (me.hp < st.hp) me.hp = Math.min(st.hp, me.hp + st.hp * ((G.now - me.lastCombat > 5 ? st.regen : 0) + .01 * (me.aura.druid || 0)) * dt);
+  if (me.mount || me.alt > 0) { flyStep(dt); return; }
   const len = Math.hypot(I.x, I.y), yaw = G.cam.yaw; let dx = 0, dz = 0;
   let tvx = 0, tvz = 0; // ease velocity toward the input direction (smooth starts, stops and turns)
   if (me.rollT > 0) { me.rollT -= dt; me.vx = me.rdx * st.spd * 2.4; me.vz = me.rdz * st.spd * 2.4; }
@@ -642,13 +689,14 @@ function updateViews(dt) {
     p.position.y = height(p.position.x, p.position.z); p.userData.anim(dt, { moving: mv, dead: false }); }
   const me = G.me, m = me.model; me.vry = angLerp(me.vry, me.ry, Math.min(1, dt * 16)); m.position.set(me.x, Math.max(me.y, -.5), me.z); m.rotation.y = me.vry; pose(m, me, dt);
   if (me.swim && me.moving && Math.random() < dt * 5) FX.spark(me.x + rand(-.5, .5), .08, me.z + rand(-.5, .5), rand(-1, 1), 1.6, rand(-1, 1), 0xd8ecff, .35, .4);
-  const gs = Math.hypot(me.vx || 0, me.vz || 0); m.userData.anim(dt, { moving: (me.moving || me.swim) && me.rollT <= 0, walk: me.gait === 0 && !me.swim && gs < 3.4, walkRate: Math.max(.6, gs / 1.35 * .78), runRate: me.gait === 2 ? 1.55 : 1.2, dead: me.down, roll: me.rollT > 0 ? me.rollT / .38 : 0, block: G.now < me.buffs.shield });
+  if (!ride(me, m, dt, true)) { const gs = Math.hypot(me.vx || 0, me.vz || 0); m.userData.anim(dt, { moving: (me.moving || me.swim) && me.rollT <= 0, walk: me.gait === 0 && !me.swim && gs < 3.4, walkRate: Math.max(.6, gs / 1.35 * .78), runRate: me.gait === 2 ? 1.55 : 1.2, dead: me.down, roll: me.rollT > 0 ? me.rollT / .38 : 0, block: G.now < me.buffs.shield }); }
   if (G.now < me.buffs.shield && Math.random() < dt * 20) FX.spark(me.x + rand(-.8, .8), me.y + rand(.3, 1.8), me.z + rand(-.8, .8), 0, 1, 0, 0x7ab8ff, .4, .4);
   if (G.now < me.buffs.eagle && Math.random() < dt * 20) FX.spark(me.x + rand(-.5, .5), me.y + rand(.3, 1.8), me.z + rand(-.5, .5), 0, 1.5, 0, 0xffd060, .4, .4);
   for (const o of G.others.values()) {
     const k = Math.min(1, dt * 10); if (o.fresh) { o.x = o.nx; o.z = o.nz; o.fresh = false; }
     o.x = lerp(o.x, o.nx, k); o.z = lerp(o.z, o.nz, k); o.ry = angLerp(o.ry, o.nry, k); o.y = height(o.x, o.z);
-    o.swim = swimAt(o.x, o.z); if (o.y < SWIM) o.y = feetY(o.x, o.z, o.y); o.model.position.set(o.x, Math.max(o.y, -.5), o.z); o.model.rotation.y = o.ry; pose(o.model, o, dt); o.model.userData.anim(dt, { moving: o.moving || o.swim, dead: o.down });
+    if (o.ny) { o.fy = lerp(o.fy ?? o.ny, o.ny, k); o.alt = Math.max(.02, o.fy - Math.max(o.y, 0)); o.y = o.fy; } else { o.alt = 0; o.fy = undefined; } // on a dragon: the height comes from the rider
+    o.swim = !o.alt && swimAt(o.x, o.z); if (!o.alt && o.y < SWIM) o.y = feetY(o.x, o.z, o.y); o.model.position.set(o.x, Math.max(o.y, -.5), o.z); o.model.rotation.y = o.ry; pose(o.model, o, dt); if (!ride(o, o.model, dt, false)) o.model.userData.anim(dt, { moving: o.moving || o.swim, dead: o.down });
     { const k = clamp(Math.hypot(G.camera.position.x - o.x, G.camera.position.z - o.z), 3.5, 30) * .045; o.label.scale.set(o.label.userData.asp * k, k, 1); o.label.position.set(o.x, o.y + 2.2 + k * .5, o.z); } bubble(o);
   }
   bubble(G.me);
@@ -673,7 +721,7 @@ function slowTick(dt) {
   slowT -= dt; if (slowT > 0) return; slowT = .25; const me = G.me;
   for (const nd of G.nodes) nd.model.visible = nodeAvail(nd);
   let best = null, bd = 1e9;
-  if (!me.down) for (const it of G.inter) { const d = dist(me.x, me.z, it.x, it.z); if (d < it.r && (!it.ok || it.ok())) { const sc = d - (it.kind === 'npc' || it.kind === 'door' ? 4 : 0); if (sc < bd) { bd = sc; best = it; } } }
+  if (!me.down && !(me.alt > 0)) for (const it of G.inter) { const d = dist(me.x, me.z, it.x, it.z); if (d < it.r && (!it.ok || it.ok())) { const sc = d - (it.kind === 'npc' || it.kind === 'door' ? 4 : 0); if (sc < bd) { bd = sc; best = it; } } }
   if (!me.down && !best && !G.trade) for (const o of G.others.values()) { const d = dist(me.x, me.z, o.x, o.z); if (d < 3.2 && d < bd) { bd = d; best = o.inter || (o.inter = { kind: 'player', label: () => '🤝 ' + t('int.trade', o.name), on: () => tradeAsk(o.id) }); } }
   if (best !== G.near) { G.near = best; G.ui.prompt(best ? best.label() : null); }
   // party auras: one per class present within 30 m (own aura can be stronger through talents)
@@ -684,7 +732,7 @@ function slowTick(dt) {
   if (ST.rumourNear()) G.ui.toast('👂 ' + t('rum.near'), 'gold');
   const r = me.inside ? regionAt(me.inside.ox, me.inside.oz) : regionAt(me.x, me.z); if (r !== lastRegion) { lastRegion = r; G.region = r; G.ui.region(r); }
 }
-export function interact() { if (G.near && !G.me.down) G.near.on(); }
+export function interact() { if (G.near && !G.me.down && !(G.me.alt > 0)) G.near.on(); }
 
 // ================= trading with another player =================
 // Both sides put gear, gold and potions on the table and both must press Ready; then the swap happens on both sides at once.
@@ -740,6 +788,9 @@ function playFx(m, mine) {
     case 'dome': { const o = m.id === me.id ? me : G.others.get(m.id); if (o && o.model) SF.dome(o.model, 1.5, m.c, m.d); break; }
     case 'aura': { const o = m.id === me.id ? me : G.others.get(m.id); if (o && o.model) { SF.pillar(o.model, 1, m.c, 1.3, 3.2); SF.rune(o.x, o.z, 1.7, m.c, 1.3, o.model); } break; }
     case 'zone': SF.rune(m.x, m.z, m.r, m.c, m.d); break;
+    case 'breath': { const o = m.id === me.id ? me : G.others.get(m.id), gy = Math.max(y, 0); if (o) o.fireT = G.now + .45;
+      for (let i = 0; i < 16; i++) after(i * .018, () => { const f = i / 15; for (let j = 0; j < 3; j++) FX.spark(lerp(m.x1, m.x, f) + rand(-.25, .25), lerp(m.y1, gy + .5, f) + rand(-.25, .25), lerp(m.z1, m.z, f) + rand(-.25, .25), rand(-1, 1), rand(0, 2), rand(-1, 1), j ? 0xff7a2a : 0xffd060, 1.2, .4); });
+      after(.32, () => { FX.ring(m.x, m.z, 4.2, 0xff7a2a, .4); FX.burst(m.x, gy + 1, m.z, 0xffb040, 26, 7, .7, .6); SF.blast(m.x, gy + 1, m.z, 2.6, 0xff6a1a, .55); SF.scorch(m.x, m.z, 3, 4); if (!mine) sfx3(m.x, m.z, 'boom'); }); break; }
     case 'col': FX.column(m.x, y, m.z, m.c, 30); break;
     case 'tend': { const L = LANTERNS[m.id]; G.dim = null; FX.column(L.x, height(L.x, L.z), L.z, 0xffe2a0, 60); if (dist(me.x, me.z, L.x, L.z) < 60) { sfx('lantern'); G.ui.banner(t('dim.done'), t('dim.done2')); gainXp(40 + 30 * me.c.lvl); me.c.gold += 20; me.c.tended = (me.c.tended || 0) + 1; G.hooks.changed(); saveStore(); } else G.ui.toast('🕯 ' + t('dim.done')); break; }
     case 'rain': SF.rain(m.x, m.z, m.r, () => { const a = ARROW.clone(); a.scale.setScalar(1.15); return a; }, 10, m.c); for (let i = 0; i < 6; i++) { const a = rand(0, 6.28), r = Math.sqrt(Math.random()) * m.r; FX.spark(m.x + Math.sin(a) * r, y + 9, m.z + Math.cos(a) * r, 0, -26, 0, m.c, .45, .34); } break;
@@ -780,26 +831,26 @@ function tickEvent() {
 function evDone() { if (dist(G.me.x, G.me.z, DEFEND.x, DEFEND.z) < 90) credit('event', 'defend'); G.ui.banner(t('ev.done')); sfx('complete'); after(4, () => { if (G.ev && G.ev.s === 'done') { G.ev = null; G.ui.event(null); } }); }
 
 // ================= multiplayer protocol =================
-const myInfo = () => { const c = G.me.c; return { id: c.id, name: c.name, cls: c.cls, color: c.color, lvl: c.lvl, g: gearSig(c), carry: G.me.carry ? 1 : 0, xh: c.flags[SE.giftKey] ? 1 : 0, sk: A1.carried(c), lk: lookSig(c), pt: G.me.wolf ? 1 : 0 }; };
+const myInfo = () => { const c = G.me.c; return { id: c.id, name: c.name, cls: c.cls, color: c.color, lvl: c.lvl, g: gearSig(c), carry: G.me.carry ? 1 : 0, xh: c.flags[SE.giftKey] ? 1 : 0, sk: A1.carried(c), lk: lookSig(c), pt: G.me.wolf ? 1 : 0, dc: c.dragon }; };
 export const gearSig = c => SLOTS.map(k => c.equip[k] ? c.equip[k].rar + 1 : 0).join('');
 function addOther(p) {
-  let o = G.others.get(p.id); if (o) { o.carry = !!p.carry; o.xh = !!p.xh; o.sparks = p.sk || 0; o.pt = !!p.pt; if ((p.lk || '') !== (o.lk || '') || p.color !== o.color) { o.lk = p.lk; o.color = p.color; redress(o, { look: o.cls, color: p.color, ...unsig(p.lk) }); G.scene.remove(o.label); o.label = MD.makePlate(o.name, o.lvl, p.color); G.scene.add(o.label); G.ui.refresh(); } if (p.g && o.g !== p.g) { o.g = p.g; G.ui.refresh(); } if (o.lvl !== p.lvl) { o.lvl = p.lvl; G.scene.remove(o.label); o.label = MD.makePlate(p.name, p.lvl, p.color); G.scene.add(o.label); } return; }
+  let o = G.others.get(p.id); if (o) { if (p.dc !== o.dc) { o.dc = p.dc; if (o.dragon) { G.scene.remove(o.dragon); o.dragon = null; } } o.carry = !!p.carry; o.xh = !!p.xh; o.sparks = p.sk || 0; o.pt = !!p.pt; if ((p.lk || '') !== (o.lk || '') || p.color !== o.color) { o.lk = p.lk; o.color = p.color; redress(o, { look: o.cls, color: p.color, ...unsig(p.lk) }); G.scene.remove(o.label); o.label = MD.makePlate(o.name, o.lvl, p.color); G.scene.add(o.label); G.ui.refresh(); } if (p.g && o.g !== p.g) { o.g = p.g; G.ui.refresh(); } if (o.lvl !== p.lvl) { o.lvl = p.lvl; G.scene.remove(o.label); o.label = MD.makePlate(p.name, p.lvl, p.color); G.scene.add(o.label); } return; }
   o = { ...p, sparks: p.sk || 0, x: 0, z: 0, y: 0, ry: 0, nx: 0, nz: 7, nry: 0, hp: 1, mhp: 1, down: false, moving: false, seq: 0, fresh: true };
   o.model = MD.makeHumanoid({ look: p.cls, color: p.color, ...unsig(p.lk) }); o.lk = p.lk; o.label = MD.makePlate(p.name, p.lvl, p.color); G.scene.add(o.model, o.label); G.others.set(p.id, o);
 }
-function removeOther(id) { const o = G.others.get(id); if (!o) return; if (o.wolf) G.scene.remove(o.wolf.model); if (o.sparkM) G.scene.remove(o.sparkM); if (o.bub) G.scene.remove(o.bub); if (G.trade && G.trade.id === id) { G.trade = null; G.ui.trade(); } G.scene.remove(o.model, o.label); G.others.delete(id); }
+function removeOther(id) { const o = G.others.get(id); if (!o) return; if (o.dragon) G.scene.remove(o.dragon); if (o.wolf) G.scene.remove(o.wolf.model); if (o.sparkM) G.scene.remove(o.sparkM); if (o.bub) G.scene.remove(o.bub); if (G.trade && G.trade.id === id) { G.trade = null; G.ui.trade(); } G.scene.remove(o.model, o.label); G.others.delete(id); }
 function clearOthers() { for (const id of [...G.others.keys()]) removeOther(id); }
-const roster = () => [myInfo(), ...[...G.others.values()].map(o => ({ id: o.id, name: o.name, cls: o.cls, color: o.color, lvl: o.lvl, g: o.g, carry: o.carry ? 1 : 0, xh: o.xh ? 1 : 0, sk: o.sparks || 0, lk: o.lk || '', pt: o.pt ? 1 : 0 }))];
-function setP(o, d) { o.nx = d[1]; o.nz = d[2]; o.nry = d[3]; o.moving = !!d[4]; if (d[5] < o.hp - .5 && !d[7] && !o.fresh && o.model.userData.flinch) o.model.userData.flinch(); o.hp = d[5]; o.mhp = d[6]; o.down = !!d[7]; if (d[8] !== o.seq) { if (o.seq !== undefined && !o.fresh) swing(o.model, d[9], o.cls); o.seq = d[8]; } }
-const meState = () => { const me = G.me; return [me.id, r2(me.x), r2(me.z), r2(me.ry), me.moving ? 1 : 0, Math.round(me.hp), me.st.hp, me.down ? 1 : 0, me.seq, me.kind]; };
+const roster = () => [myInfo(), ...[...G.others.values()].map(o => ({ id: o.id, name: o.name, cls: o.cls, color: o.color, lvl: o.lvl, g: o.g, carry: o.carry ? 1 : 0, xh: o.xh ? 1 : 0, sk: o.sparks || 0, lk: o.lk || '', pt: o.pt ? 1 : 0, dc: o.dc }))];
+function setP(o, d) { o.nx = d[1]; o.nz = d[2]; o.nry = d[3]; o.ny = d[10] || 0; o.moving = !!d[4]; if (d[5] < o.hp - .5 && !d[7] && !o.fresh && o.model.userData.flinch) o.model.userData.flinch(); o.hp = d[5]; o.mhp = d[6]; o.down = !!d[7]; if (d[8] !== o.seq) { if (o.seq !== undefined && !o.fresh) swing(o.model, d[9], o.cls); o.seq = d[8]; } }
+const meState = () => { const me = G.me; return [me.id, r2(me.x), r2(me.z), r2(me.ry), me.moving ? 1 : 0, Math.round(me.hp), me.st.hp, me.down ? 1 : 0, me.seq, me.kind, me.alt > 0 ? r2(me.y) : 0]; };
 let netT = 0, lastLvl = 0, codeTries = 0;
 function netTick(dt) {
   netT += dt; if (netT < .1) return; netT = 0; const me = G.me;
-  { const sg = me.c.lvl + gearSig(me.c) + (me.carry ? 'c' : '') + (me.c.flags[SE.giftKey] ? 'h' : '') + A1.carried(me.c) + lookSig(me.c) + me.c.color + (me.wolf ? 'p' : ''); if (sg !== lastLvl) { lastLvl = sg; if (net.isHost) net.send({ t: 'roster', l: roster() }); else net.send({ t: 'info', p: myInfo() }); } }
+  { const sg = me.c.lvl + gearSig(me.c) + (me.carry ? 'c' : '') + (me.c.flags[SE.giftKey] ? 'h' : '') + A1.carried(me.c) + lookSig(me.c) + me.c.color + (me.wolf ? 'p' : '') + (me.c.dragon ?? ''); if (sg !== lastLvl) { lastLvl = sg; if (net.isHost) net.send({ t: 'roster', l: roster() }); else net.send({ t: 'info', p: myInfo() }); } }
   if (0) { if (net.isHost) net.send({ t: 'roster', l: roster() }); else net.send({ t: 'info', p: myInfo() }); }
   if (net.isHost) {
     if (!net.conns.size) return;
-    const p = [meState()]; for (const o of G.others.values()) p.push([o.id, r2(o.nx), r2(o.nz), r2(o.nry), o.moving ? 1 : 0, o.hp, o.mhp, o.down ? 1 : 0, o.seq, o.kind]);
+    const p = [meState()]; for (const o of G.others.values()) p.push([o.id, r2(o.nx), r2(o.nz), r2(o.nry), o.moving ? 1 : 0, o.hp, o.mhp, o.down ? 1 : 0, o.seq, o.kind, o.ny || 0]);
     const es = [], ps = allPlayers();
     for (const e of G.enemies.values()) { if (e.dead) continue; if (e.target || e.moving || e.hp < e.mhp || ps.some(q => dist(q.x, q.z, e.x, e.z) < 70)) es.push([e.id, r2(e.x), r2(e.z), r2(e.ry), Math.round(e.hp), e.mhp, e.ac, e.fz, e.moving ? 1 : 0, G.now < e.mkT ? e.mk : 0]); }
     net.send({ t: 's', h: r2(G.hour), d: G.day, dm: G.dim ? [G.dim.id, r2(G.dim.p)] : 0, p, e: es });
@@ -875,7 +926,7 @@ export function joinWorld(code, cb) {
 
 export function shutdown() {
   clearEnemies(); clearOthers(); for (const p of G.projs) G.scene.remove(p.m); G.projs.length = 0; G.timers.length = 0; SF.clear();
-  if (G.me) { G.scene.remove(G.me.model); if (G.me.pet) G.scene.remove(G.me.pet); if (G.me.bub) G.scene.remove(G.me.bub); } G.me = null; G.near = null; G.ev = null; G.hostFlags = {}; G.trade = null;
+  if (G.me) { G.scene.remove(G.me.model); if (G.me.dragon) G.scene.remove(G.me.dragon); if (G.me.pet) G.scene.remove(G.me.pet); if (G.me.bub) G.scene.remove(G.me.bub); } G.me = null; G.near = null; G.ev = null; G.hostFlags = {}; G.trade = null;
   outdoors(); G.tRing.visible = G.arrow.visible = G.beacon.visible = false; G.ui.prompt(null); G.ui.event(null); G.ui.down(false); refreshLanterns(true);
 }
 
