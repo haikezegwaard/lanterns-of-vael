@@ -105,7 +105,7 @@ function resize() {
 }
 function bindInput(canvas) {
   addEventListener('keydown', e => {
-    if (e.target.tagName === 'INPUT') return; const k = e.key.toLowerCase(); if (k === 'tab' || k === ' ') e.preventDefault(); if (e.repeat) return; keys[k] = true; initAudio();
+    if (e.target.tagName === 'INPUT') return; const k = e.key.toLowerCase(); if (k === 'x' && !e.repeat) G.walkMode = !G.walkMode; if (k === 'tab' || k === ' ') e.preventDefault(); if (e.repeat) return; keys[k] = true; initAudio();
     if (!G.me) return;
     if (k === 'escape') { UI.panelOpen() ? UI.closePanel() : UI.open('settings'); return; }
     const P = { i: 'bag', b: 'bag', l: 'quests', j: 'quests', c: 'hero', m: 'map', p: 'social', t: G.others.size ? 'chat' : undefined }[k]; if (P) { UI.open(P); return; }
@@ -143,7 +143,8 @@ function pollInput() {
   const I = G.input;
   if (UI.panelOpen() || !G.me) { I.x = I.y = 0; I.attack = false; return; }
   const kx = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0), ky = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0);
-  if (kx || ky) { I.x = kx; I.y = ky; } else { I.x = I.jx || 0; I.y = I.jy || 0; }
+  if (kx || ky) { I.x = kx; I.y = ky; I.stick = false; } else { I.x = I.jx || 0; I.y = I.jy || 0; I.stick = true; }
+  I.sprint = !!keys.shift; I.walk = !!G.walkMode;
   I.attack = !!(I.btn || keys[' ']);
 }
 function updateCamera(dt) {

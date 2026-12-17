@@ -138,3 +138,15 @@ The wolf is the Khronos glTF sample **Fox** - model by PixelMannen (CC0), riggin
 Trees are grown with [ez-tree](https://github.com/dgreenheck/ez-tree) (MIT). Bark, leaf, ground, rock, wood and plaster photos are CC0
 (Poly Haven, TextureCan, ambientCG), taken from the npm packages `@dgreenheck/ez-tree` and `aframe-enviropacks`. Details: `static/tex/NOTICE.txt`.
 
+## Credits for the characters
+
+The five heroes were generated with Tripo (tripo3d.ai, free plan: public models, non-commercial use) and rigged with Blender by
+`tools/rig/rig.py`. Villagers and some enemies are Mixamo characters.
+
+Fighting: the basic attack is a chain of three different moves per class, and the third hits hardest. Every skill has its own motion and a moving
+effect (a leap and a slam, ice that bursts out of the ground, roots, a falling meteor, a shield dome, smoke). An archer kicks away an enemy that
+stands on top of her. The 26 motion clips come from Mixamo (see above).
+
+Moving: the usual pace is a run. Hold Shift to sprint, press X to switch strolling on and off. On a touch screen a light push on the stick
+strolls and holding it right out for a second sprints.
+

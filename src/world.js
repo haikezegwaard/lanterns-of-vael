@@ -552,7 +552,7 @@ export class World {
         void main(){ vec3 p=position; p.y+=sin(time*.6+position.x*3.)*.7; p.x+=sin(time*.3+position.z*2.)*1.4; p.z+=cos(time*.25+position.x*2.)*1.4;
           vec3 rel=mod(p-cam+vec3(25.,6.,25.),vec3(50.,12.,50.))-vec3(25.,6.,25.);
           vec4 mv=viewMatrix*vec4(cam+rel,1.); gl_Position=projectionMatrix*mv;
-          vA=(.45+.55*sin(time*2.3+position.y*40.))*smoothstep(25.,14.,length(rel)); gl_PointSize=size/max(-mv.z,1.); }`,
+          vA=(.45+.55*sin(time*2.3+position.y*40.))*smoothstep(25.,14.,length(rel))*smoothstep(3.,8.,-mv.z); gl_PointSize=min(size/max(-mv.z,1.),size*.11); }`,
       fragmentShader: `uniform vec3 color; uniform float opacity; varying float vA;
         void main(){ float a=smoothstep(.5,0.,length(gl_PointCoord-.5)); gl_FragColor=vec4(color*a*a*vA*opacity,1.); }`,
     })); this.motes.frustumCulled = false; this.scene.add(this.motes);

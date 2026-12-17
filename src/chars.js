@@ -8,9 +8,11 @@ import { G } from './state.js';
 
 // model: target height in metres, melee clip, texture brightness gain (some of the source textures are very dark)
 const CFG = {
-  paladin: { h: 1.84, melee: 'slash', gain: 2.1, metal: .25 }, erika: { h: 1.74, melee: 'slash', gain: 1.25 }, ganfaul: { h: 1.98, melee: 'cast', gain: 1.2 }, akai: { h: 1.8, melee: 'cast', gain: 1.3 },
+  // heroes made for this game (generated in Tripo, rigged by tools/rig/rig.py): their textures are already bright, so they are left as they are (raw)
+  knight: { h: 1.86, melee: 'slash', raw: 1 }, archer: { h: 1.74, melee: 'slash', raw: 1 }, wizard: { h: 1.84, melee: 'cast', raw: 1 }, shaman: { h: 1.9, melee: 'cast', raw: 1 }, thief: { h: 1.78, melee: 'slash', raw: 1 },
+  paladin: { h: 1.84, melee: 'slash', gain: 1.3, metal: .3, grade: [.6, 1.35, 216, .34, .8] }, erika: { h: 1.74, melee: 'slash', gain: 1.12, grade: [.66, 1.3, 112, .44, .85] }, ganfaul: { h: 1.98, melee: 'cast', gain: 1.1, grade: [.68, 1.35, 268, .5, .85] }, akai: { h: 1.8, melee: 'cast', gain: 1.12, grade: [.66, 1.3, 172, .44, .85] },
   girl: { h: 1.68, melee: 'cast' }, man: { h: 1.74, melee: 'slash' }, guard: { h: 1.8, melee: 'slash' },
-  nightshade: { h: 2.0, melee: 'slash', gain: 1.15 }, dreyar: { h: 1.95, melee: 'slash', gain: 1.5 }, pumpkin: { h: 1.9, melee: 'swipe' },
+  nightshade: { h: 2.0, melee: 'slash', gain: 1.1, grade: [.62, 1.4, 346, .55, .8] }, dreyar: { h: 1.95, melee: 'slash', gain: 1.5 }, pumpkin: { h: 1.9, melee: 'swipe' },
 };
 export const MODELS = Object.keys(CFG);
 export const meleeOf = key => CFG[key].melee;
@@ -43,18 +45,46 @@ function parsePack(buf) {
   return head;
 }
 
+// Heroes and villagers come with dark, grey textures. Once per model: lift the darks, strengthen what colour there is, and give the grey and black
+// cloth and metal the model's own colour (skin and anything already coloured keeps its hue). Then let the texture glow very faintly by itself so
+// no one turns into a silhouette in the shade, and add a soft light along the outline that sets the figure off from the world behind.
+const RIM = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  #if NUM_DIR_LIGHTS > 0
+  totalEmissiveRadiance += vec3(.95, .97, 1.) * pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 3.2) * .1 * dot(directionalLights[0].color, vec3(.333));
+  #endif`); };
+function polish(mt, C) {
+  if (mt.transparent) { mt.transparent = false; mt.alphaTest = Math.max(mt.alphaTest, .45); mt.depthWrite = true; } // a see-through hero is a ghost
+  const [gam, vib, H = -1, S = 0, amt = 0] = C.grade || [.82, 1.2], src = !C.raw && mt.map && mt.map.image;
+  if (src && src.width) {
+    const w = src.width, h = src.height, cv = document.createElement('canvas'); cv.width = w; cv.height = h; const ctx = cv.getContext('2d', { willReadFrequently: true }); ctx.drawImage(src, 0, 0); const img = ctx.getImageData(0, 0, w, h), d = img.data;
+    const hsl = (hh, ss, l) => { const c = (1 - Math.abs(2 * l - 1)) * ss, x = c * (1 - Math.abs((hh / 60) % 2 - 1)), m = l - c / 2, k = Math.floor(hh / 60) % 6; return k === 0 ? [c + m, x + m, m] : k === 1 ? [x + m, c + m, m] : k === 2 ? [m, c + m, x + m] : k === 3 ? [m, x + m, c + m] : k === 4 ? [x + m, m, c + m] : [c + m, m, x + m]; };
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, dl = mx - mn; let hh = 0, ss = 0;
+      if (dl > 1e-4) { ss = dl / (1 - Math.abs(2 * l - 1) + 1e-6); hh = mx === r ? ((g - b) / dl + 6) % 6 : mx === g ? (b - r) / dl + 2 : (r - g) / dl + 4; hh *= 60; }
+      ss *= Math.min(1, l / .24); // near-black has no real colour: without this the lifted shadows come out as blotches of red
+      const warm = (hh <= 50 || hh >= 345) && ss > .09 && l > .18, l2 = Math.pow(l, warm ? (gam + 1) / 2 : gam), [r1, g1, b1] = hsl(hh, Math.min(1, ss * (warm ? 1.1 : vib)), l2); let R = r1, G2 = g1, B = b1; // skin, leather and gold are warm: they keep their own colour
+      if (H >= 0 && ss < .3 && !warm) { const wt = amt * (1 - ss / .3) * Math.min(1, Math.max(0, (l - .03) / .12)) * Math.min(1, Math.max(0, (.92 - l) / .2)), [r2, g2, b2] = hsl(H, S, l2); R += (r2 - R) * wt; G2 += (g2 - G2) * wt; B += (b2 - B) * wt; }
+      d[i] = R * 255; d[i + 1] = G2 * 255; d[i + 2] = B * 255;
+    }
+    ctx.putImageData(img, 0, 0); const tx = new THREE.CanvasTexture(cv), o = mt.map; tx.flipY = o.flipY; tx.colorSpace = o.colorSpace; tx.wrapS = o.wrapS; tx.wrapT = o.wrapT; tx.channel = o.channel; tx.anisotropy = o.anisotropy; mt.map = tx;
+  }
+  if (!mt.emissiveMap && mt.map) { mt.emissive.setScalar(1); mt.emissiveMap = mt.map; mt.emissiveIntensity = .1; }
+  mt.roughness = Math.max(mt.roughness, .55); mt.envMapIntensity = 1.2; mt.onBeforeCompile = RIM; mt.customProgramCacheKey = () => 'rim';
+}
+
 function prep(key, gltf) {
   const scene = gltf.scene, C = CFG[key], meshes = []; let hips = null; scene.updateMatrixWorld(true);
   scene.traverse(o => { if (o.isBone && !hips && short(o.name) === 'Hips') hips = o; if (o.isSkinnedMesh) meshes.push(o); });
   const box = new THREE.Box3();
   for (const m of meshes) {
     m.computeBoundingBox(); box.union(m.boundingBox.clone().applyMatrix4(m.matrixWorld)); m.computeBoundingSphere(); m.boundingSphere.radius *= 2.2;
-    m.castShadow = true; const mt = m.material; if (!mt.userData.done) { mt.userData.done = 1; if (C.metal !== undefined) mt.metalness = C.metal; if (!G.Q.high) { mt.normalMap = null; mt.metalness *= .3; } mt.color.setScalar(C.gain || 1); }
+    m.castShadow = true; const mt = m.material; if (!mt.userData.done) { mt.userData.done = 1; if (C.metal !== undefined) mt.metalness = C.metal; if (!G.Q.high) { mt.normalMap = null; mt.metalness *= .3; } mt.color.setScalar(C.gain || 1); polish(mt, C); }
   }
   const s = C.h / (box.max.y - box.min.y), fit = new THREE.Group(); scene.scale.setScalar(s); scene.position.y = -box.min.y * s; fit.add(scene);
   // a grip in the right fist (metres, +Y along whatever is held) so props can be put in the hand
   let hand = null; scene.traverse(o => { if (o.isBone && short(o.name) === 'RightHand') hand = o; });
   if (hand) { fit.updateMatrixWorld(true); const g = new THREE.Object3D(); g.name = 'gripR'; hand.getWorldPosition(g.position); g.position.x -= .085 * C.h / 1.8; g.position.y -= .03; g.rotation.x = Math.PI / 2; fit.add(g); fit.updateMatrixWorld(true); hand.attach(g); }
+  { let lh = null; scene.traverse(o => { if (o.isBone && short(o.name) === 'LeftHand') lh = o; }); if (lh) { fit.updateMatrixWorld(true); const g = new THREE.Object3D(); g.name = 'gripL'; lh.getWorldPosition(g.position); g.position.x += .085 * C.h / 1.8; g.position.y -= .03; g.rotation.x = Math.PI / 2; fit.add(g); fit.updateMatrixWorld(true); lh.attach(g); } } // and one in the left fist (bow, second dagger)
   return { key, C, fit, hipsName: hips.name, clips: null, mats: new Map() };
 }
 
@@ -86,10 +116,13 @@ function buildClips(T) {
   T.clips = clips;
 }
 
-// attack kind -> clip (melee depends on the model), and the shortest time each clip may be squeezed into
-const ONE = { melee: null, shoot: 'shoot', cast: 'cast', cast2: 'cast2', spin: 'slash' }, MIN = { slash: .6, swipe: .75, shoot: .66, cast: .62, cast2: .9 };
+// attack kind -> clip: 'melee' is the model's own blow, 'spin' the whirl (the body turns round and round); any other kind names its clip.
+// MIN: the shortest time each clip may be squeezed into. FULL: clips that need the legs too, even on the run.
+const ONE = { melee: null, spin: 'slash' }, MIN = { slash: .6, swipe: .75, shoot: .66, cast: .62, cast2: .9, backhand: .6, chop: .62, round: .7, kick: .6, stab: .6, leap: .8, dual: .62, dual2: .6, bolt: .7, area: .8, summon: 1, heal: .9, cry: .9 };
+const FULL = { round: 1, kick: 1, leap: 1, area: 1, summon: 1 };
 // time warp per clip: [point in the clip where the blow / release happens, share of the play time it is reached in] - quick wind-up, slower follow-through
-const HIT = { shoot: [.62, .3], cast: [.42, .27], slash: [.5, .34], swipe: [.36, .36] };
+const HIT = { shoot: [.62, .3], cast: [.42, .27], slash: [.5, .34], swipe: [.36, .36], backhand: [.375, .34], chop: [.47, .36], round: [.42, .36], kick: [.36, .34], stab: [.28, .3], leap: [.56, .5], dual: [.3, .3], dual2: [.42, .34],
+  bolt: [.49, .36], area: [.44, .42], summon: [.63, .55], heal: [.27, .3], cry: [.25, .28], cast2: [.4, .35] };
 const warp = (name, p) => { const h = HIT[name]; return !h ? p : p < h[1] ? p / h[1] * h[0] : h[0] + (p - h[1]) / (1 - h[1]) * (1 - h[0]); };
 const _v = new THREE.Vector3();
 
@@ -98,7 +131,7 @@ const _v = new THREE.Vector3();
 //   grey: true = only washed-out light pixels such as white hair, to: [hue or -1 to keep, saturation x, lightness x, saturation +] }] }
 function recolored(T, mat, rc) {
   const id = mat.uuid + '|rc|' + rc.id; let mm = T.mats.get(id); if (mm) return mm;
-  mm = mat.clone(); const src = mat.map && mat.map.image;
+  mm = mat.clone(); mm.onBeforeCompile = mat.onBeforeCompile; mm.customProgramCacheKey = mat.customProgramCacheKey; const src = mat.map && mat.map.image;
   if (src && src.width) {
     const w = src.width, h = src.height, cv = document.createElement('canvas'); cv.width = w; cv.height = h; const ctx = cv.getContext('2d', { willReadFrequently: true }); ctx.drawImage(src, 0, 0);
     for (const op of rc.ops) {
@@ -124,7 +157,7 @@ export function makeChar(key, o = {}) {
   if (o.recolor) body.traverse(m => { if (m.isSkinnedMesh) m.material = recolored(T, m.material, o.recolor); });
   if (o.tint !== undefined || o.emissive !== undefined) {
     const mk = (o.tint ?? 'n') + '|' + (o.emissive ?? 'n') + '|' + (o.emissiveIntensity ?? 1);
-    body.traverse(m => { if (!m.isSkinnedMesh) return; const id = m.material.uuid + mk; let mm = T.mats.get(id); if (!mm) { mm = m.material.clone(); if (o.tint !== undefined) mm.color.set(o.tint).multiplyScalar(T.C.gain || 1); if (o.emissive !== undefined) { mm.emissive.set(o.emissive); mm.emissiveIntensity = o.emissiveIntensity ?? 1; } T.mats.set(id, mm); } m.material = mm; });
+    body.traverse(m => { if (!m.isSkinnedMesh) return; const id = m.material.uuid + mk; let mm = T.mats.get(id); if (!mm) { mm = m.material.clone(); mm.onBeforeCompile = m.material.onBeforeCompile; mm.customProgramCacheKey = m.material.customProgramCacheKey; if (o.tint !== undefined) mm.color.set(o.tint).multiplyScalar(T.C.gain || 1); if (o.emissive !== undefined) { mm.emissive.set(o.emissive); mm.emissiveIntensity = o.emissiveIntensity ?? 1; } T.mats.set(id, mm); } m.material = mm; });
   }
   const mixer = new THREE.AnimationMixer(body), acts = new Map(), live = new Set(), C = T.clips, scale = o.scale || 1; root.scale.setScalar(scale);
   const set = (name, layer, w, t) => { // weight + time for one layer of one clip this frame
@@ -132,12 +165,12 @@ export function makeChar(key, o = {}) {
     a.enabled = true; a.setEffectiveWeight(w); a.time = t; live.add(a);
   };
   const melee = o.melee || T.C.melee;
-  const u = { baseScale: scale, sp: 0, ti: Math.random() * 9, tr: Math.random(), one: null, oneT: 0, oneDur: 1, oneFull: true, ov: 0, aw: 0, an: null, at: 0, tw: Math.random(), dead: 0, deadT: 0, rollOv: 0, rollP: 0, blk: 0, spin: 0, acc: 0, fr: 0, bones: null };
+  const u = { baseScale: scale, sp: 0, ti: Math.random() * 9, tr: Math.random(), one: null, oneT: 0, oneDur: 1, oneFull: true, ov: 0, aw: 0, an: null, at: 0, tw: Math.random(), dead: 0, deadT: 0, rollOv: 0, rollP: 0, blk: 0, spin: 0, acc: 0, fr: 0, fl: 0, bones: null };
   u.anim = (dt, s) => {
     if (!root.visible) return;
     // far-away characters animate at a third of the frame rate
     u.acc += dt; if (G.camera && (u.fr++ % 3) && _v.copy(root.position).sub(G.camera.position).lengthSq() > 1600) return; dt = u.acc; u.acc = 0;
-    u.sp += ((s.moving ? 1 : 0) - u.sp) * Math.min(1, dt * 10); const k = u.sp; u.ti = (u.ti + dt) % C.idle.dur; u.tr = (u.tr + dt * (o.runRate || 1.2) * (.55 + .45 * k)) % C.run.dur; u.tw = (u.tw + dt * (s.walkRate || 1)) % C.walk.dur;
+    u.sp += ((s.moving ? 1 : 0) - u.sp) * Math.min(1, dt * 10); const k = u.sp; u.ti = (u.ti + dt) % C.idle.dur; u.tr = (u.tr + dt * (s.runRate || o.runRate || 1.2) * (.55 + .45 * k)) % C.run.dur; u.tw = (u.tw + dt * (s.walkRate || 1)) % C.walk.dur;
     // villagers: s.walk = stroll instead of run; s.act = a looping clip that replaces the idle (talk, sit, or a work motion), s.actUpper = arms only
     const act = s.act && C[s.act] ? s.act : null; if (act && u.an !== act) { if (u.aw < .05) u.at = Math.random() * C[act].dur; u.an = act; }
     u.aw += ((act ? 1 : 0) - u.aw) * Math.min(1, dt * 4); if (u.an) u.at = (u.at + dt * (s.actRate || 1)) % C[u.an].dur;
@@ -156,6 +189,7 @@ export function makeChar(key, o = {}) {
         if (u.spinning) spin = p * Math.PI * 2 * Math.max(1, Math.round(u.oneDur / .42));
       }
     }
+    if (u.fl > 0) { u.fl -= dt / .5; if (u.fl > 0 && ovU < .99) { const q = 1 - u.fl, w = Math.min(1, q / .12, u.fl / .5) * .85 * (1 - ovU); set('hit', 'U', w, Math.min(.999, q * .75) * C.hit.dur); ovU += w; } }
     u.blk += ((s.block ? 1 : 0) - u.blk) * Math.min(1, dt * 12);
     if (u.blk > .01 && ovU < .99) { const w = u.blk * (1 - ovU); set('block', 'U', w, u.ti % C.block.dur); ovU += w; }
     const bu = 1 - ovU, bl = 1 - ovL;
@@ -165,13 +199,16 @@ export function makeChar(key, o = {}) {
     for (const a of prev) if (!live.has(a)) a.setEffectiveWeight(0);
     body.rotation.y = spin; mixer.update(0);
   };
+  // starts a one-off move and returns the time in seconds until its blow lands / its spell leaves the hand
   u.attack = (kind = 'melee', dur = .42) => {
-    const name = ONE[kind] || melee; u.one = name; u.oneT = 0; u.spinning = kind === 'spin';
-    u.oneDur = u.spinning ? dur : Math.max(MIN[name] || .6, dur * 1.4); u.oneFull = u.sp < .5 || u.spinning;
+    const name = kind === 'melee' ? melee : ONE[kind] || (C[kind] ? kind : melee); u.one = name; u.oneT = 0; u.spinning = kind === 'spin';
+    u.oneDur = u.spinning ? dur : Math.max(MIN[name] || .6, dur * 1.4); u.oneFull = u.sp < .5 || u.spinning || !!FULL[name];
+    return u.spinning ? .15 : u.oneDur * (HIT[name] ? HIT[name][1] : .3);
   };
+  u.flinch = () => { if (u.fl <= 0) u.fl = 1; }; // a blow lands on this character: the upper body jerks back for a moment
   u.pose = (name, t) => { for (const a of live) a.setEffectiveWeight(0); live.clear(); set(name, 'U', 1, t); set(name, 'L', 1, t); mixer.update(0); }; // debug / previews
   u.bone = n => { let r = null; body.traverse(b => { if (!r && b.isBone && short(b.name) === n) r = b; }); return r; };
-  u.grip = body.getObjectByName('gripR') || null; root.userData = u;
+  u.grip = body.getObjectByName('gripR') || null; u.gripL = body.getObjectByName('gripL') || null; root.userData = u;
   return root;
 }
 

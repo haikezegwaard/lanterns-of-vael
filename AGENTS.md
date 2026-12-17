@@ -150,6 +150,46 @@ The owner found the world "blocky, not true to nature, clunky". What changed, an
   of in a ring looking at its middle; each has `c`, and `facing(H)` in `data.js` is the one place that says which way a house looks (interiors,
   Christmas wreaths and stepping stones use it). Three filler houses close the rows; they sit at the END of `HOUSES` so no older house changed
   its number. The inn (house 4) is the largest building. The NPC spots did not move.
+- **Round 22**: characters. `polish()` in `src/chars.js` runs once per model material: lifts the dark Mixamo textures, strengthens their colour,
+  and gives grey and black cloth and metal the model's own hue (`grade` in `CFG`: gamma, vibrance, hue, saturation, strength; warm pixels such as
+  skin, leather and gold keep their colour; near-black counts as colourless). Also a faint self-glow, a rim light, and no see-through materials.
+  Heroes: warrior blue and gold, ranger green, mage violet, druid teal, rogue crimson. `tests/heroes.py` renders the five side by side.
+- **Round 23**: the owner pointed at github.com/witnesstodark/broken-sky (an Unreal game whose models were generated in Tripo and assembled in
+  Blender) and asked for that look with free tools only, for heroes, villagers and creatures. Pipeline, proven on the warrior:
+  1. Tripo Studio in the owner's browser, **model version H2.5** (the only one the free plan may export: 15 exports and 200 credits a month,
+     public models, non-commercial use), text prompt, T-pose on, 2K texture, 80k triangles: 30 credits. Export as GLB; the owner has to confirm
+     the save dialog on his Mac. Never buy anything.
+  2. `python3 -I tools/rig/rig.py src.glb <donor>_raw.glb out.glb 16000` (needs `pip install bpy`): reads the body's landmarks off the mesh, fits
+     the donor's Mixamo skeleton, skins by nearest bone with rules for arms, legs and shoulder plates, trims triangles. The raw Mixamo donors are
+     not in the repo (licence); any Mixamo character exported as GLB works.
+  3. `tools/rig/pack.sh out.glb static/models/<name>.glb` (1024 px webp, meshopt), then an entry in `CFG` in `src/chars.js` (`raw: 1` keeps the
+     texture as generated) and in `RIG` in `src/models.js`. Because the bones carry Mixamo names, every existing animation works.
+  Done (round 24): all five heroes - `knight` (warrior, `blade`), `archer` (ranger, `bow` in the left fist via `gripL`), `wizard` (mage, `staff`),
+  `shaman` (druid), `thief` (rogue, `daggers`). The prompts used are in `tools/rig/PROMPTS.md`. rig.py lifts A-pose arms to a T-pose rest and
+  keeps shoulder plates with the chest. Tripo credits left this month after these: 25 of 200; exports left: 10 of 15. To do: villagers, creatures.
+  The owner asked whether a second Tripo account under an alias address could be made for more credits: declined (the limit is Tripo's, per person).
+- **Gaits (round 24)**: stroll / run / sprint in `game.js` (`me.gait`): Shift sprints (x1.38), X toggles strolling, on touch a light push strolls
+  and the stick held right out for a second sprints. `tests/gaits.py` measures them. Other players are still drawn running at any speed.
+- **Fighting moves (round 25)**: 26 clips in `anims.bin` (13 new: `backhand, chop, round, kick, stab, leap, dual, dual2, bolt, area, summon, heal, hit, cry`,
+  all exported on the Mixamo character Nightshade "Without Skin"; names and cut points in `tools/anims.json`, a sixth value there scales the hips' rise,
+  used to tame the leap). `tools/build-anims.mjs` needs the converters in a folder with `node_modules` (see `tools/package.json`).
+  In `chars.js`: `u.attack(kind, dur)` plays the clip named by `kind` (`melee` = the model's own blow, `spin` = the whirl) and **returns the seconds
+  until the blow lands**; `MIN`, `HIT` (time warp to the hit point) and `FULL` (clips that need the legs even on the run) hold the timing;
+  `u.flinch()` jerks the upper body (the `hit` clip) when a blow lands. In `game.js`: `anim(kind, dur, colour)` -> `swing(model, spec, cls)`; the
+  spec `clip[#hexcolour][@seconds]` is what `me.kind` carries to the other players, so everybody draws the same move, blade wake and hand glow.
+  `CHAIN` is the basic attack per class (three moves, the third hits x1.35; the rogue's third cuts all around); an archer with an enemy on top of
+  her kicks it 3.4 m away (`eff.k` in `applyDamage`). Skills wait for the hit moment with `wind(d, fn)` before their effect and damage.
+- **Spell and weapon effects (round 25)**: `src/spellfx.js` - blade wakes (`swoosh`), light gathering in a hand (`charge`), rune circles (`rune`),
+  fire / frost blasts (`blast`, `scorch`), ice spikes (`frost`), roots (`roots`), healing light (`pillar`), shield dome (`dome`), battle cry
+  (`shout`), smoke (`smoke`), falling arrows (`rain`) and the meteor rock (`meteor`). It only draws; `playFx` in `game.js` decides when
+  (new kinds: `fire, nova, slam, fan, smoke, roots, dome, aura`; `zone` is now a rune circle). Every shader `pow()` there is clamped: a negative
+  base gave a black frame through the bloom pass. `tests/moves.py` renders moves and spells to a sheet, `tests/fight.py` checks chain, kick,
+  flinch and every skill without pictures.
+- **Legs under the hips (round 26)**: generated bodies stand with their feet far apart, and a skeleton fitted straight onto that walks bow-legged.
+  `tools/rig/rig.py` now puts the hip joints at the donor's width, slants each leg bone out to the shin, then swings the legs in under the hips
+  (feet turned back level) and makes that the rest pose - the same trick as the A-pose to T-pose step for the arms. All five heroes were
+  re-rigged from the Tripo originals. `tests/gaitlook.py` shows the stroll and the run of a hero from the front.
+- Not built: enemies with new moves of their own, other players' stroll / sprint animation, a swim stroke.
 - Never put a `//` comment inside a one-line shader string or a one-line arrow function: it silently comments out the rest of the line.
 
 Not checked on any real device: frame rate, loading time of the extra 4 MB, memory on phones.

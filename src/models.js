@@ -60,8 +60,8 @@ const GS = (h, s, l) => ({ r: [0, .41, .752, 1], h: [345, 40], s: .2, to: [h, s,
 const MS = (h, s, l) => [[.02, .02, .352, .215], [0, .478, .362, .674], [0, .674, .47, 1]].map(r => ({ r, s: .1, to: [h, s, l] })), MV = (h, s, l, sa) => [[0, .215, .336, .488], [.336, 0, .655, .372]].map(r => ({ r, s: 0, to: [h, s, l, sa] })),
   MB = (h, s, l, sa = 0) => ({ r: [.322, .372, .772, .713], grey: true, to: [h, s, l, sa] });
 const RIG = {
-  rogue: ['nightshade', { scale: .9 }],
-  warrior: ['paladin'], ranger: ['erika'], mage: ['ganfaul', { orb: 1 }], druid: ['akai', { tint: 0xdcecd0, orb: 1 }],
+  rogue: ['thief', { daggers: 1 }],
+  warrior: ['knight', { blade: 1 }], ranger: ['archer', { bow: 1 }], mage: ['wizard', { orb: 1, staff: 1 }], druid: ['shaman', { orb: 1 }],
   elder: ['girl', { scale: .96, rc: [GS(275, .8, .72), GA(42, 1.1, 1.2), GB(265, .5, 1), GH(-1, .08, 1.3), GC(270, .5, .9)] }],
   herbal: ['girl', { rc: [GS(112, .85, .8), GA(45, .5, 1.5), GB(80, .8, .9), GH(24, .9, .5), GC(95, .8, .9)], basket: 1 }],
   child: ['girl', { rc: [GS(48, 1.3, 1.25), GA(205, 1, 1.2), GB(-1, .2, 1.35), GH(14, 1.7, .85)], head: 1.22 }],
@@ -116,6 +116,27 @@ function rigged(o, [key, r = {}]) {
   if (g && r.sword) { // the Gloomwarden's blade
     const steel = mat('metal', 0x565262, .5, .9); P(g, GEO.box, steel, 0, .62, 0, .085, 1.15, .022); P(g, GEO.box, steel, 0, .04, 0, .3, .05, .05); P(g, GEO.cyl, mat('leather', 0x2a262c, .8), 0, -.07, 0, .035, .2, .035);
     P(g, GEO.box, bas(r.sword), 0, .62, 0, .03, 1.1, .026); const gl = glowSprite(r.sword, 1.3, .5); gl.position.y = .7; g.add(gl);
+  }
+  if (g && r.blade) { // the knight's own sword: broad bright blade, gold guard and pommel, blue grip
+    const steel = mat('metal', 0xd4dae4, .3, .9), gold = mat('metal', 0xe2b24a, .35, .9), sw = new THREE.Group(); g.add(sw); sw.rotation.x = r.bladeTurn ?? Math.PI;
+    P(sw, GEO.box, steel, 0, .66, 0, .1, 1.02, .024); const tipB = P(sw, GEO.cone, steel, 0, 1.24, 0, .1, .15, .024); tipB.rotation.y = Math.PI / 4; P(sw, GEO.box, mat('metal', 0x9aa4b4, .3, .9), 0, .62, 0, .022, .9, .03);
+    P(sw, GEO.box, gold, 0, .13, 0, .34, .055, .07); for (const sd of [-1, 1]) P(sw, GEO.sph, gold, sd * .17, .13, 0, .075); P(sw, GEO.cyl, mat('leather', 0x2a4a9a, .7), 0, .01, 0, .045, .2, .045); P(sw, GEO.sph, gold, 0, -.11, 0, .08);
+  }
+  const gL = u.gripL;
+  if (gL && r.bow) { // a recurve bow in the left fist: upright when the arm points at the target, string towards the archer
+    const R = .62, arc = 1.9, b = new THREE.Group(), wood = mat('wood', 0x9a6230, .7); gL.add(b); b.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0)));
+    const limb = new THREE.Mesh(wg('bowLimb', () => new THREE.TorusGeometry(R, .024, 7, 22, arc)), wood); limb.rotation.z = -arc / 2; limb.position.x = -R; limb.castShadow = true; b.add(limb);
+    const ex = R * Math.cos(arc / 2) - R, ey = R * Math.sin(arc / 2); P(b, GEO.cyl, bas(0xe8e0c8), ex, 0, 0, .008, ey * 2, .008); P(b, GEO.cyl, mat('leather', 0x4a3020, .8), 0, 0, 0, .06, .16, .06); for (const sd of [-1, 1]) P(b, GEO.sph, mat('metal', 0xe2b24a, .4, .8), ex, sd * ey, 0, .05);
+  }
+  if (g && r.staff) { // a wizard's staff: dark wood, gold bands, a crystal in the player's colour that glows
+    const st = new THREE.Group(), wood = mat('wood', 0x6a4426, .7), gold = mat('metal', 0xe2b24a, .35, .9), col = o.color ?? 0xb48cff; g.add(st); st.rotation.set(0, .34, -Math.PI / 2 + .1); // along the fist's own up-axis: upright beside a hanging arm, pointed at the target when the arm is stretched out
+    P(st, GEO.cyl, wood, 0, .42, 0, .05, 1.95, .05); for (const y of [-.4, .2, 1.22]) P(st, GEO.cyl, gold, 0, y, 0, .062, .05, .062); P(st, GEO.sph, gold, 0, -.57, 0, .075);
+    for (let i = 0; i < 3; i++) { const pr = P(st, GEO.cone, gold, Math.sin(i * 2.094) * .07, 1.36, Math.cos(i * 2.094) * .07, .035, .2, .035); pr.rotation.set(Math.cos(i * 2.094) * -.3, 0, Math.sin(i * 2.094) * .3); }
+    P(st, GEO.oct || GEO.sph, bas(col), 0, 1.5, 0, .14, .2, .14); const gl = glowSprite(col, .9, .6); gl.position.y = 1.5; st.add(gl);
+  }
+  if (r.daggers) for (const [gg, sd] of [[g, 1], [gL, -1]]) { if (!gg) continue; // a rogue's pair, held point down
+    const d = new THREE.Group(), steel = mat('metal', 0xccd2dc, .3, .9); gg.add(d); d.rotation.x = Math.PI;
+    P(d, GEO.box, steel, 0, .3, 0, .07, .42, .016); const tp = P(d, GEO.cone, steel, 0, .56, 0, .07, .11, .016); tp.rotation.y = Math.PI / 4; P(d, GEO.box, mat('metal', 0x3a3a44, .4, .8), 0, .08, 0, .17, .035, .045); P(d, GEO.cyl, mat('leather', 0x6a1a20, .8), 0, 0, 0, .04, .15, .04); P(d, GEO.sph, mat('metal', 0xb02a34, .4, .8), 0, -.09, 0, .045);
   }
   if (g && r.orb) { const gl = glowSprite(o.color ?? 0xb48cff, .42, .55); gl.position.y = .02; g.add(gl); }
   if (g && r.hammer) { P(g, GEO.cyl, mat('wood', 0x8a6a48, .8), 0, .16, 0, .035, .42, .035); P(g, GEO.box, mat('metal', 0x6a6a72, .5, .8), 0, .36, 0, .2, .1, .1); }

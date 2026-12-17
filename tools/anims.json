@@ -1,4 +1,8 @@
 { "idle": ["idle", 0, 0, 10, "inplace"], "run": ["run", 0, 0, 24, "inplace"], "slash": ["slash", 0.2, 0.9, 30, "free"], "shoot": ["shoot", 3.55, 5.0, 24, "free"],
   "cast": ["cast", 0.5, 1.5, 24, "free"], "cast2": ["cast2", 0.75, 2.2, 24, "free"], "death": ["death", 1.2, 3.875, 20, "free"], "roll": ["roll", 0.6, 1.8, 30, "z"],
   "block": ["block", 0, 0, 12, "inplace"], "swipe": ["swipe", 0.75, 1.9, 24, "free"],
-  "walk": ["walk", 0, 0, 24, "inplace"], "talk": ["talk", 0, 0, 12, "inplace"], "sit": ["sit", 0, 0, 10, "inplace"] }
+  "walk": ["walk", 0, 0, 24, "inplace"], "talk": ["talk", 0, 0, 12, "inplace"], "sit": ["sit", 0, 0, 10, "inplace"],
+  "backhand": ["backhand", 0.55, 1.75, 30, "free"], "chop": ["chop", 0.25, 1.45, 30, "free"], "round": ["spin", 0.45, 1.75, 30, "free"], "kick": ["kick", 0.1, 1.2, 30, "free"],
+  "stab": ["stab", 0.35, 1.9, 24, "free"], "leap": ["leap", 0.3, 2.5, 30, "z", 0.45], "dual": ["dual", 0.4, 1.35, 30, "z"], "dual2": ["dual", 1.35, 2.35, 30, "z"],
+  "bolt": ["bolt", 0.3, 1.9, 24, "free"], "area": ["area", 0.45, 2.3, 24, "free"], "summon": ["summon", 0.25, 2.0, 24, "free"], "heal": ["heal", 0.35, 2.2, 24, "free"],
+  "hit": ["hit", 0.02, 0.9, 24, "inplace"], "cry": ["cry", 0, 1.7, 24, "free"] }
